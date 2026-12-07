@@ -110,7 +110,9 @@ const celdaCuerpo = (c, izquierda, j) => {
   };
 };
 
-export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto, estatica = cargarImagen } = {}) {
+// `anterior`: documento al que se agrega este informe, empezando en hoja nueva
+// (varios informes en un solo PDF). Sin él se crea un documento propio.
+export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto, estatica = cargarImagen, anterior } = {}) {
   const bloques = (informe.bloques || []).filter((b) => !b.oculto);
   const rutasFotos = new Set();
   const rutasCompletas = new Set();
@@ -124,7 +126,9 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
     cargar(rutasFotos, (r) => foto(r, false)), cargar(rutasCompletas, (r) => foto(r, true)), cargar(rutasFijas, estatica),
   ]);
 
-  const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  const doc = anterior || new jsPDF({ unit: "mm", format: "a4", compress: true });
+  if (anterior) doc.addPage();
+  const primera = doc.getNumberOfPages();
   const pagina = () => doc.getCurrentPageInfo().pageNumber;
   const tabla = (x, w, y, opciones) => {
     autoTable(doc, {
@@ -276,10 +280,10 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
     bodyStyles: { halign: "center" },
   });
 
-  const total = doc.getNumberOfPages();
+  const total = doc.getNumberOfPages() - primera + 1;
   const pie = [informe.codigo, ot?.numeroOT || ot?.codigo].filter(Boolean).join(" · ");
   for (let p = 1; p <= total; p++) {
-    doc.setPage(p);
+    doc.setPage(primera + p - 1);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(110);
@@ -294,4 +298,12 @@ export async function exportarInformeBloquesPdf(informe, ot) {
   const tipo = tipoInformePorValor(informe.tipo)?.label || "Informe";
   const nombre = [informe.codigo, ot?.numeroOT || ot?.codigo, tipo].filter(Boolean).join(" - ");
   doc.save(nombre.replace(/[\\/:*?"<>|]/g, "-").trim() + ".pdf");
+}
+
+// Varios informes (los de las sub-OTs de una OT padre) en un solo archivo:
+// uno tras otro, cada uno en hoja nueva con su cabecera y su número de OT.
+export async function exportarInformesBloquesPdfCombinado(items, nombre) {
+  let doc;
+  for (const { informe, ot } of items) doc = await generarInformeBloquesPdf(informe, ot, { anterior: doc });
+  doc.save(`Informes - ${nombre}`.replace(/[\\/:*?"<>|]/g, "-").trim() + ".pdf");
 }

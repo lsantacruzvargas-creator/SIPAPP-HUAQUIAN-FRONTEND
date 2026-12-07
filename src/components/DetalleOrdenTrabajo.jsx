@@ -20,7 +20,7 @@ import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import { exportarInformeTecnicoExcel, exportarInformesTecnicosExcelCombinado } from "../utils/informeTecnicoExcel";
 import { tipoInformePorValor } from "../utils/informesTecnicos";
-import { exportarInformeBloquesPdf } from "../utils/informeBloquesPdf";
+import { exportarInformeBloquesPdf, exportarInformesBloquesPdfCombinado } from "../utils/informeBloquesPdf";
 import {
   FlujoNegocio, TarjetaRelacion, Chip, ParteConsolidada,
   badgePago, badgeGeneral, money, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError,
@@ -508,15 +508,16 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     setDescargando(false);
   };
 
-  // Mismos informes seleccionados, pero en un solo libro (una hoja por
-  // informe) en vez de N archivos sueltos — pedido explícito del usuario
-  // para OTs padre con varias sub-OTs/informes.
+  // Mismos informes seleccionados, pero juntos en vez de N archivos sueltos
+  // — pedido explícito del usuario para OTs padre con varias sub-OTs: los
+  // clásicos en un libro Excel (una hoja por informe) y los de bloques en un PDF.
   const descargarSeleccionadosComoLibro = async () => {
     setDescargando(true);
     const elegidos = informesSeleccionados.map(id => informes.find(i => i._id === id)).filter(Boolean);
     const items = elegidos.filter(inf => !esInformePorBloques(inf)).map(inf => ({ informe: inf, ot: inf.ordenTrabajo }));
     if (items.length) await exportarInformesTecnicosExcelCombinado(items, ot.numeroOT || ot.codigo);
-    for (const inf of elegidos.filter(esInformePorBloques)) await exportarInformeBloquesPdf(inf, inf.ordenTrabajo);
+    const porBloques = elegidos.filter(esInformePorBloques).map(inf => ({ informe: inf, ot: inf.ordenTrabajo }));
+    if (porBloques.length) await exportarInformesBloquesPdfCombinado(porBloques, ot.numeroOT || ot.codigo);
     setDescargando(false);
   };
 
@@ -1026,9 +1027,9 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                 {informesSeleccionados.length > 1 && (
                   <button type="button" disabled={descargando}
                     onClick={descargarSeleccionadosComoLibro}
-                    title="Descarga los informes seleccionados como un solo archivo .xlsx, una hoja por informe"
+                    title="Junta los informes seleccionados en un solo archivo: los de formato nuevo en un PDF y los de formato anterior en un Excel con una hoja por informe"
                     className="text-sm border border-teal-600 text-teal-700 px-4 py-2 rounded-lg hover:bg-teal-50 disabled:opacity-50 transition font-medium">
-                    {descargando ? "Descargando…" : "Descargar en un libro"}
+                    {descargando ? "Descargando…" : "Descargar en un solo archivo"}
                   </button>
                 )}
                 </div>
