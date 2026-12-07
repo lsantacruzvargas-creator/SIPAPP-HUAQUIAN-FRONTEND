@@ -68,7 +68,8 @@ const ESTILOS = {
 const ETIQUETA = { fillColor: AZUL, textColor: 255, fontStyle: "bold", fontSize: 7.5 };
 const CABECERA = { ...ETIQUETA, halign: "center" };
 
-const altoFotos = (parte, w) => (w / parte.slots.length - 4) * 0.75 + 4 + ALTO_BARRA;
+// +3: margen para un rótulo de dos líneas.
+const altoFotos = (parte, w) => (w / parte.slots.length - 4) * 0.75 + 4 + ALTO_BARRA + 3;
 const ALTO_IMAGEN = 42;
 
 function altoEstimado(parte, w) {
@@ -99,9 +100,10 @@ function filasDeRejilla(partes) {
 // prueba) toma el alto de esa fila y muestra la foto entera, sin recortar.
 const llenaFila = (c, fila) => c.parte.tipo === "fotos" && fila.length > 1;
 
-const celdaCuerpo = (c, izquierda) => {
+const celdaCuerpo = (c, izquierda, j) => {
   if (c.t === "n") return { content: txt(c.v), styles: { halign: "center" } };
-  if (c.t === "e") return { content: txt(c.v), styles: c.o ? ETIQUETA : {} };
+  // Una etiqueta azul fuera de la primera columna es un encabezado intermedio (SALIDA | DC- | DC+).
+  if (c.t === "e") return { content: txt(c.v), styles: c.o ? (j > 0 ? CABECERA : ETIQUETA) : {} };
   return {
     content: conUnidad(c),
     styles: { halign: izquierda ? "left" : "center", ...(COLOR_ESTADO[c.v] && { textColor: COLOR_ESTADO[c.v], fontStyle: "bold" }) },
@@ -132,15 +134,21 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
     });
     return doc.lastAutoTable.finalY;
   };
-  const barra = (texto, x, y, w, color = AZUL, tam = 7.5) => {
+  const INTERLINEA = 3.1;
+  const lineasDe = (texto, w, tam = 7.5) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(tam);
+    return doc.splitTextToSize(txt(texto), w - 2);
+  };
+  const altoBarra = (texto, w) => Math.max(ALTO_BARRA, lineasDe(texto, w).length * INTERLINEA + 2);
+  const barra = (texto, x, y, w, color = AZUL, tam = 7.5, alto = ALTO_BARRA) => {
     doc.setFillColor(...color);
     doc.setDrawColor(...LINEA);
     doc.setLineWidth(0.2);
-    doc.rect(x, y, w, ALTO_BARRA, "FD");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(tam);
+    doc.rect(x, y, w, alto, "FD");
+    const lineas = lineasDe(texto, w, tam);
     doc.setTextColor(255);
-    doc.text(txt(texto), x + w / 2, y + ALTO_BARRA / 2, { align: "center", baseline: "middle", maxWidth: w - 2 });
+    lineas.forEach((l, i) => doc.text(l, x + w / 2, y + alto / 2 + (i - (lineas.length - 1) / 2) * INTERLINEA, { align: "center", baseline: "middle" }));
   };
 
   const dibujar = {
@@ -167,7 +175,7 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
       if (p.titulo) head.unshift([{ content: txt(p.titulo), colSpan: n }]);
       // Los anchos del formulario están en px de pantalla; 0.2 mm por px da la misma proporción en A4.
       const columnStyles = Object.fromEntries(p.anchos.map((a, j) => [j, a ? { cellWidth: a * 0.2 } : {}]));
-      return tabla(x, w, y, { head, body: p.filas.map((f) => f.map((c) => celdaCuerpo(c, p.libre))), columnStyles });
+      return tabla(x, w, y, { head, body: p.filas.map((f) => f.map((c, j) => celdaCuerpo(c, p.libre, j))), columnStyles });
     },
     // Un bloque que es solo su texto (Observaciones, Conclusiones…) ya lleva
     // ese nombre en la barra del bloque: no se repite como etiqueta.
@@ -180,7 +188,9 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
       const hasta = y + alto;
       if (p.titulo) { barra(p.titulo, x, y, w); y += ALTO_BARRA; }
       const ancho = w / p.slots.length;
-      const altoFoto = alto ? hasta - y - 4 - ALTO_BARRA : (ancho - 4) * 0.75;
+      // Un rótulo largo ("Cambio de ventilador o limpieza de…") ocupa dos líneas.
+      const altoRotulo = Math.max(...p.slots.map((s) => altoBarra(s.l, ancho)));
+      const altoFoto = alto ? hasta - y - 4 - altoRotulo : (ancho - 4) * 0.75;
       p.slots.forEach((s, i) => {
         const sx = x + i * ancho;
         doc.setDrawColor(...LINEA);
@@ -192,9 +202,9 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
           const fw = f.w * escala, fh = f.h * escala;
           doc.addImage(f.data, "JPEG", sx + (ancho - fw) / 2, y + 2 + (altoFoto - fh) / 2, fw, fh);
         }
-        barra(s.l, sx, y + altoFoto + 4, ancho);
+        barra(s.l, sx, y + altoFoto + 4, ancho, AZUL, 7.5, altoRotulo);
       });
-      return y + altoFoto + 4 + ALTO_BARRA;
+      return y + altoFoto + 4 + altoRotulo;
     },
     imagen: (p, x, w, y) => {
       const img = fijas.get(p.src);
@@ -215,10 +225,7 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
   const numeroOT = ot?.numeroOT || ot?.codigo;
-  const lineas = [
-    ...doc.splitTextToSize(txt(tipoInformePorValor(informe.tipo)?.label || "Informe técnico").toUpperCase(), placaW - 6),
-    ...(numeroOT ? [`OT: ${txt(numeroOT)}`] : []),
-  ];
+  const lineas = ["INFORME DE SERVICIO", ...(numeroOT ? [`OT: ${txt(numeroOT)}`] : [])];
   const placaH = lineas.length * 6 + 8;
   doc.setDrawColor(0);
   doc.setTextColor(0);
@@ -232,7 +239,7 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
   for (const bloque of bloques) {
     const filas = filasDeRejilla(bloque.partes);
     const anchoDe = (c) => (c.span / 12) * (ANCHO + HUECO) - HUECO;
-    const altoFila = (fila) => Math.max(...fila.map((c) => (llenaFila(c, fila) ? 0 : altoEstimado(c.parte, anchoDe(c)))));
+    const altoFila = (fila) => Math.max(...fila.map((c) => altoEstimado(c.parte, anchoDe(c))));
     // Si el bloque entero cabe en una página, no se parte; si es más alto
     // que una página, basta con que entre su primera fila.
     const altoBloque = ALTO_BARRA + 1 + filas.reduce((s, f) => s + altoFila(f) + 2, 0);
@@ -252,9 +259,10 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
         if (p > fin.pagina || (p === fin.pagina && yFinal > fin.y)) fin = { pagina: p, y: yFinal };
       };
       fila.filter((c) => !llenaFila(c, fila)).forEach((c) => pintar(c));
-      // Alto real de lo ya dibujado en la fila; si la fila saltó de página, queda el 4:3.
+      // Alto real de lo ya dibujado en la fila, sin bajar del 4:3 (protocolos
+      // de pocas filas); si la fila saltó de página, queda el 4:3.
       const altoReal = fin.pagina === inicio ? fin.y - y : 0;
-      fila.filter((c) => llenaFila(c, fila)).forEach((c) => pintar(c, altoReal));
+      fila.filter((c) => llenaFila(c, fila)).forEach((c) => pintar(c, Math.max(altoReal, altoEstimado(c.parte, anchoDe(c)))));
       doc.setPage(fin.pagina);
       y = fin.y + 2;
     });

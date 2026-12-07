@@ -1163,6 +1163,16 @@ export const TIPOS_INFORME = [
     formato: "bloques",
     secciones: [],
   },
+  { valor: "arrancador_bloques", label: "Informe de Arrancador", formato: "bloques", secciones: [] },
+  { valor: "variador_completo", label: "Informe de Variador Completo", formato: "bloques", secciones: [] },
+  { valor: "ups_bloques", label: "Informe de UPS", formato: "bloques", secciones: [] },
+  { valor: "panel_bloques", label: "Informe de Panel", formato: "bloques", secciones: [] },
+  { valor: "pc_bloques", label: "Informe de PC", formato: "bloques", secciones: [] },
+  { valor: "plc_bloques", label: "Informe de PLC", formato: "bloques", secciones: [] },
+  { valor: "reformado", label: "Informe de Reformado", formato: "bloques", secciones: [] },
+  { valor: "tarjeta_bloques", label: "Informe de Tarjeta", formato: "bloques", secciones: [] },
+  { valor: "evaluacion", label: "Informe de Evaluación", formato: "bloques", secciones: [] },
+  { valor: "soporte_planta", label: "Soporte en Planta", formato: "bloques", secciones: [] },
 ];
 
 export const tipoInformePorValor = (valor) => TIPOS_INFORME.find((t) => t.valor === valor) || null;

@@ -213,7 +213,7 @@ function ParteFotos({ parte, onParte, soloLectura }) {
       <div className="grid flex-1" style={{ gridTemplateColumns: `repeat(${parte.slots.length}, minmax(0, 1fr))` }}>
         {parte.slots.map((s, i) => (
           <div key={i} className={`${BORDE} bg-white flex flex-col -ml-px first:ml-0`}>
-            <div className={`relative m-2 aspect-[4/3] ${llenaFila ? "lg:aspect-auto lg:flex-1" : ""}`}>
+            <div className={`relative m-2 aspect-[4/3] ${llenaFila ? "lg:aspect-auto lg:flex-1 lg:min-h-56" : ""}`}>
               <div className="absolute inset-0">
               {esFotoInforme(s.img) ? (
                 <>

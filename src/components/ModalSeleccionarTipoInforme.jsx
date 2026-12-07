@@ -17,7 +17,25 @@ const ICONOS = {
   equipo_general: "🧰",
   mantenimiento_variador: "🛠️",
   servomotor_completo: "⚡",
+  arrancador_bloques: "🚀",
+  variador_completo: "🔧",
+  ups_bloques: "🔋",
+  panel_bloques: "🖲️",
+  pc_bloques: "🖥️",
+  plc_bloques: "🧠",
+  reformado: "♻️",
+  tarjeta_bloques: "🔌",
+  evaluacion: "🔍",
+  soporte_planta: "🛠️",
 };
+
+// Los tipos por bloques (tablas dibujadas, exportan a PDF) conviven con los
+// clásicos de la plantilla Excel: se listan aparte para no confundir dos
+// "Informe de PLC" de formato distinto.
+const GRUPOS = [
+  { titulo: "Nuevo formato (por bloques, PDF)", tipos: TIPOS_INFORME.filter((t) => t.formato === "bloques") },
+  { titulo: "Formato anterior (Excel)", tipos: TIPOS_INFORME.filter((t) => t.formato !== "bloques") },
+];
 
 // Primer paso del flujo "+ Crear informe": elegir uno de los tipos antes
 // de abrir FormInformeTecnico con las secciones correspondientes.
@@ -31,8 +49,11 @@ export default function ModalSeleccionarTipoInforme({ onSeleccionar, onClose }) 
         </div>
         <div className="p-6 overflow-y-auto">
           <p className="text-xs text-gray-500 mb-3">Selecciona el tipo de informe a generar:</p>
+          {GRUPOS.map((g) => (
+          <div key={g.titulo} className="mb-5 last:mb-0">
+          <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">{g.titulo}</p>
           <div className="grid grid-cols-2 gap-2">
-            {TIPOS_INFORME.map((t) => (
+            {g.tipos.map((t) => (
               <button
                 key={t.valor}
                 type="button"
@@ -44,6 +65,8 @@ export default function ModalSeleccionarTipoInforme({ onSeleccionar, onClose }) 
               </button>
             ))}
           </div>
+          </div>
+          ))}
         </div>
       </div>
     </div>
