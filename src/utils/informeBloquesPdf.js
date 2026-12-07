@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { fetchUpload } from "./fetchAuth";
 import { formatearFecha } from "./fecha";
 import { tipoInformePorValor } from "./informesTecnicos";
+import { esFotoInforme } from "./informeBloques";
 
 // PDF de los informes por bloques (ver informeBloques.js): recorre
 // `informe.bloques` tal como quedó guardado — etiquetas editadas incluidas —
@@ -113,7 +114,7 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
   const rutasCompletas = new Set();
   const rutasFijas = new Set([ENCABEZADO]);
   for (const b of bloques) for (const p of b.partes) {
-    if (p.tipo === "fotos") p.slots.forEach((s) => s.img && (p.span < 12 ? rutasCompletas : rutasFotos).add(s.img));
+    if (p.tipo === "fotos") p.slots.forEach((s) => esFotoInforme(s.img) && (p.span < 12 ? rutasCompletas : rutasFotos).add(s.img));
     if (p.tipo === "imagen" && p.src) rutasFijas.add(p.src);
   }
   const cargar = async (rutas, fn) => new Map(await Promise.all([...rutas].map(async (r) => [r, await fn(r)])));

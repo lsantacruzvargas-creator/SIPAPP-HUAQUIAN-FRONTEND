@@ -17,6 +17,10 @@ import { formatearFecha } from "./fecha";
 // editable (o: 1 = fondo azul de la plantilla), "v" valor (u = unidad,
 // ops = textos predeterminados, sigue siendo editable), "s" selector cerrado.
 
+// fetchUpload manda el token a la ruta que reciba: una foto solo se pide si es
+// de la carpeta de informes (misma regla que sanearBloquesInforme.js en el backend).
+export const esFotoInforme = (ruta) => typeof ruta === "string" && /^\/uploads\/informes\/[\w.-]+$/.test(ruta);
+
 const OKNOK = ["OK", "NOK", "NO APLICA"];
 const ESTADO = ["BUENO", "REGULAR", "MALO"];
 const RANGO = ["EN RANGO", "FUERA DE RANGO"];

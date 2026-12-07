@@ -2,6 +2,7 @@ import { useState } from "react";
 import { uploadAuth, abrirArchivoProtegido } from "../utils/fetchAuth";
 import { comprimirFoto } from "../utils/comprimirFoto";
 import ImagenProtegida from "./ImagenProtegida";
+import { esFotoInforme } from "../utils/informeBloques";
 
 // Renderer de informes por bloques (ver utils/informeBloques.js): cada bloque
 // se dibuja como la tabla que saldrá en el PDF y se llena sobre ella. Lo usan
@@ -214,7 +215,7 @@ function ParteFotos({ parte, onParte, soloLectura }) {
           <div key={i} className={`${BORDE} bg-white flex flex-col -ml-px first:ml-0`}>
             <div className={`relative m-2 aspect-[4/3] ${llenaFila ? "lg:aspect-auto lg:flex-1" : ""}`}>
               <div className="absolute inset-0">
-              {s.img ? (
+              {esFotoInforme(s.img) ? (
                 <>
                   <ImagenProtegida src={s.img} onClick={() => abrirArchivoProtegido(s.img)}
                     className={`w-full h-full cursor-pointer ${llenaFila ? "object-contain" : "object-cover"}`} />
