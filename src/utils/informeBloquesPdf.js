@@ -18,7 +18,7 @@ const LINEA = [110, 110, 110];
 const FILA = 6;
 const ALTO_BARRA = 6;
 const ANCHO_LOGO = 100;
-const ENCABEZADO = "/assets/logos/factura_header.jpeg";
+const ENCABEZADO = "/assets/logos/factura_header.png";
 
 // Helvetica estándar de jsPDF no trae la letra omega: saldría un símbolo roto.
 const txt = (v) => String(v ?? "").replace(/Ω/g, "ohm");
@@ -220,7 +220,7 @@ export async function generarInformeBloquesPdf(informe, ot, { foto = cargarFoto,
   let y = M;
   const encabezado = fijas.get(ENCABEZADO);
   const altoLogo = encabezado ? (encabezado.naturalHeight / encabezado.naturalWidth) * ANCHO_LOGO : 0;
-  if (encabezado) doc.addImage(encabezado, "JPEG", M, y, ANCHO_LOGO, altoLogo);
+  if (encabezado) doc.addImage(encabezado, "PNG", M, y, ANCHO_LOGO, altoLogo);
   const placaW = ANCHO - ANCHO_LOGO - 8, placaX = PAGE_W - M - placaW;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
