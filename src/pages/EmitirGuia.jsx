@@ -301,6 +301,13 @@ export default function EmitirGuia() {
     for (const item of items) {
       if (!item.descripcion.trim()) return "Todos los ítems deben tener descripción.";
       if (!item.cantidad || Number(item.cantidad) <= 0) return "La cantidad de cada ítem debe ser mayor a 0.";
+      if (MOTIVOS_COMERCIO_EXTERIOR.includes(motivoTraslado)) {
+        const unspsc = item.codigoProductoSunat.trim();
+        const gtin = item.codigoProductoGS1.trim();
+        if (unspsc && (!/^\d{8}$/.test(unspsc) || /^0+$/.test(unspsc))) return "El código UNSPSC (producto SUNAT) debe tener 8 dígitos.";
+        if (gtin && !/^(\d{8}|\d{12,14})$/.test(gtin)) return "El código GTIN debe tener 8, 12, 13 o 14 dígitos.";
+        if (item.esBienNormalizado && !unspsc) return "Un bien regulado por SUNAT requiere el código UNSPSC.";
+      }
     }
     if (!puntoPartida.ubigeo.trim() || !puntoPartida.direccion.trim()) return "El punto de partida es requerido.";
     if (!ubigeoValido(puntoPartida.ubigeo)) return "El ubigeo del punto de partida debe tener 6 dígitos.";
@@ -404,9 +411,11 @@ export default function EmitirGuia() {
           unidad:      i.unidad,
           ...(i.codigoProducto ? { codigoProducto: i.codigoProducto } : {}),
           ...(i.codigoSubpartida ? { codigoSubpartida: i.codigoSubpartida } : {}),
-          ...(i.esBienNormalizado ? { esBienNormalizado: true } : {}),
-          ...(i.codigoProductoGS1 ? { codigoProductoGS1: i.codigoProductoGS1, tipoCodigoProductoGS1: i.tipoCodigoProductoGS1 } : {}),
-          ...(i.codigoProductoSunat ? { codigoProductoSunat: i.codigoProductoSunat } : {}),
+          ...(MOTIVOS_COMERCIO_EXTERIOR.includes(motivoTraslado) ? {
+            ...(i.esBienNormalizado ? { esBienNormalizado: true } : {}),
+            ...(i.codigoProductoGS1.trim() ? { codigoProductoGS1: i.codigoProductoGS1.trim() } : {}),
+            ...(i.codigoProductoSunat.trim() ? { codigoProductoSunat: i.codigoProductoSunat.trim() } : {}),
+          } : {}),
         })),
         ...(tipoGuia === "TRANSPORTISTA" ? {
           remitente: { numDoc: remitente.numDoc.trim(), nombre: remitente.nombre.trim(), schemeID: remitente.schemeID },
