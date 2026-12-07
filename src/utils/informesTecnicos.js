@@ -1154,6 +1154,15 @@ export const TIPOS_INFORME = [
       BULLETS_ESTANDAR("recomendaciones", "Recomendaciones"),
     ],
   },
+  // `formato: "bloques"` — no usa `secciones` ni plantilla Excel: sus tablas
+  // se definen en informeBloques.js, se guardan en `InformeTecnico.bloques`
+  // y las dibuja BloquesInforme.jsx.
+  {
+    valor: "servomotor_completo",
+    label: "Informe de Servomotor Completo",
+    formato: "bloques",
+    secciones: [],
+  },
 ];
 
 export const tipoInformePorValor = (valor) => TIPOS_INFORME.find((t) => t.valor === valor) || null;

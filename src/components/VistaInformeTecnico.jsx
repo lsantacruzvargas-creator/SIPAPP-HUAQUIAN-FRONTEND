@@ -4,6 +4,9 @@ import { tipoInformePorValor, claveChecklist } from "../utils/informesTecnicos";
 import { exportarInformeTecnicoExcel } from "../utils/informeTecnicoExcel";
 import ImagenProtegida from "./ImagenProtegida";
 import TablaScroll from "./TablaScroll";
+import BloquesInforme from "./BloquesInforme";
+import { useState } from "react";
+import { exportarInformeBloquesPdf } from "../utils/informeBloquesPdf";
 
 function Campo({ label, valor }) {
   return (
@@ -140,6 +143,20 @@ function BloqueSeccion({ seccion, campos }) {
 export default function VistaInformeTecnico({ informe, ordenTrabajo, onClose, onModificar }) {
   const def = tipoInformePorValor(informe.tipo);
   const campos = informe.campos || {};
+  const porBloques = def?.formato === "bloques";
+  const [exportando, setExportando] = useState(false);
+  const [errorPdf, setErrorPdf] = useState("");
+  const exportarPdf = async () => {
+    setExportando(true);
+    setErrorPdf("");
+    try {
+      await exportarInformeBloquesPdf(informe, ordenTrabajo);
+    } catch {
+      setErrorPdf("No se pudo generar el PDF. Inténtalo de nuevo.");
+    } finally {
+      setExportando(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[70] bg-gray-50 flex flex-col">
@@ -152,7 +169,12 @@ export default function VistaInformeTecnico({ informe, ordenTrabajo, onClose, on
       </div>
 
       <div className="flex-1 overflow-y-auto px-8 py-6">
-        <div className="max-w-4xl mx-auto space-y-5">
+        <div className={`${porBloques ? "max-w-6xl" : "max-w-4xl"} mx-auto space-y-5`}>
+          {porBloques && (
+            <fieldset disabled className="min-w-0">
+              <BloquesInforme bloques={informe.bloques || []} soloLectura />
+            </fieldset>
+          )}
           {def?.secciones.map((seccion, i) => (
             <div key={i} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
               <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wide">{seccion.titulo}</h3>
@@ -173,10 +195,19 @@ export default function VistaInformeTecnico({ informe, ordenTrabajo, onClose, on
         <button type="button" onClick={onClose} className="text-sm border border-gray-300 px-5 py-2.5 rounded-lg hover:bg-gray-50 transition">
           ← Volver
         </button>
-        <button type="button" onClick={() => exportarInformeTecnicoExcel(informe, ordenTrabajo)}
-          className="text-sm bg-emerald-600 text-white px-5 py-2.5 rounded-lg hover:bg-emerald-700 transition font-medium">
-          Exportar Excel
-        </button>
+        {porBloques && (
+          <button type="button" onClick={exportarPdf} disabled={exportando}
+            className="text-sm bg-red-600 text-white px-5 py-2.5 rounded-lg hover:bg-red-700 disabled:opacity-50 transition font-medium">
+            {exportando ? "Generando PDF…" : "Exportar PDF"}
+          </button>
+        )}
+        {errorPdf && <p className="text-xs text-red-500 self-center">{errorPdf}</p>}
+        {!porBloques && (
+          <button type="button" onClick={() => exportarInformeTecnicoExcel(informe, ordenTrabajo)}
+            className="text-sm bg-emerald-600 text-white px-5 py-2.5 rounded-lg hover:bg-emerald-700 transition font-medium">
+            Exportar Excel
+          </button>
+        )}
         {onModificar && (
           <button type="button" onClick={onModificar} className="text-sm bg-amber-500 text-white px-5 py-2.5 rounded-lg hover:bg-amber-600 transition font-medium">
             Editar

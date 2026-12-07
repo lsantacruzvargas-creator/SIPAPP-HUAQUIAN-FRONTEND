@@ -16,6 +16,7 @@ const ICONOS = {
   servomotor: "⚡",
   equipo_general: "🧰",
   mantenimiento_variador: "🛠️",
+  servomotor_completo: "⚡",
 };
 
 // Primer paso del flujo "+ Crear informe": elegir uno de los tipos antes

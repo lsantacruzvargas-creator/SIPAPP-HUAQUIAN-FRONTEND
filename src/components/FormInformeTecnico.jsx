@@ -5,6 +5,9 @@ import { formatearFecha, fechaHoyLima, aInputFecha } from "../utils/fecha";
 import { tipoInformePorValor, claveChecklist } from "../utils/informesTecnicos";
 import ImagenProtegida from "./ImagenProtegida";
 import TablaScroll from "./TablaScroll";
+import BloquesInforme from "./BloquesInforme";
+import { bloquesIniciales } from "../utils/informeBloques";
+import { comprimirFoto } from "../utils/comprimirFoto";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 w-full transition";
 
@@ -17,31 +20,6 @@ const TIPOS_SIN_ENCABEZADO = ["adicional", "arrancador", "plc", "diagnostico_ser
 // Potencia, S/N) comparte los mismos nombres de campo que la OT/sub-OT y se
 // autocompleta desde ahí.
 const TIPOS_DATOS_EQUIPO_DESDE_OT = ["arrancador", "plc", "diagnostico_servomotor", "panel", "pc", "ups", "diagnostico_equipo", "tarjetas", "variador_reparacion"];
-
-// Fotos de celular de 10-20 MB superaban el tope de multer (15 MB) y la subida
-// fallaba sin aviso. Se reducen en el navegador a 2000 px de lado mayor en JPEG
-// (de sobra para el informe y el Excel); si algo falla, se sube la original.
-const LADO_MAX_FOTO = 2000;
-async function comprimirFoto(file) {
-  if (file.size < 1.5 * 1024 * 1024) return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const escala = Math.min(1, LADO_MAX_FOTO / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * escala);
-    canvas.height = Math.round(bitmap.height * escala);
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
-  } catch {
-    return file;
-  }
-}
 
 function Seccion({ titulo, children }) {
   return (
@@ -422,6 +400,10 @@ export default function FormInformeTecnico({ ordenTrabajo, tipo, informeExistent
   // (mismo nombre de clave en ambos lados) — "Componente" y "Cantidad"
   // quedan vacíos porque no tienen equivalente en la OT.
   const esAdicional = tipo === "adicional";
+  const porBloques = def?.formato === "bloques";
+  const [bloques, setBloques] = useState(() =>
+    porBloques ? (informeExistente?.bloques?.length ? informeExistente.bloques : bloquesIniciales(tipo, ordenTrabajo)) : []
+  );
   const [campos, setCampos] = useState(() => informeExistente?.campos ?? {
     empresa: ordenTrabajo.empresa?.razonSocial || "",
     contacto: [ordenTrabajo.contactoNombre, ordenTrabajo.contactoTelefono].filter(Boolean).join(" — "),
@@ -498,6 +480,7 @@ export default function FormInformeTecnico({ ordenTrabajo, tipo, informeExistent
     const payload = esEdicion
       ? { campos, hechoPor, vB, fecha: fecha || null }
       : { ordenTrabajo: ordenTrabajo._id, tipo, campos, hechoPor, vB, fecha: fecha || null };
+    if (porBloques) payload.bloques = bloques;
     try {
       const res = await fetchAuth(
         esEdicion ? `/informes-tecnicos/${informeExistente._id}` : "/informes-tecnicos",
@@ -560,13 +543,16 @@ export default function FormInformeTecnico({ ordenTrabajo, tipo, informeExistent
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-8 py-8 space-y-5">
+        <div className={`${porBloques ? "max-w-6xl" : "max-w-4xl"} mx-auto px-8 py-8 space-y-5`}>
           {bloqueado && (
             <p className="text-xs text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
               La OT de este informe ya está pagada — de solo lectura. Solo Jefatura puede editarlo.
             </p>
           )}
           <fieldset disabled={bloqueado} className="space-y-5 min-w-0">
+          {porBloques && (
+            <BloquesInforme bloques={bloques} onChange={setBloques} soloLectura={bloqueado} itemsRequerimientos={itemsAtendidos} />
+          )}
           {gruposSecciones.map((grupo, i) => grupo.length === 2 ? (
             <div key={i} className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
               {grupo.map((seccion, j) => renderSeccion(seccion, j))}

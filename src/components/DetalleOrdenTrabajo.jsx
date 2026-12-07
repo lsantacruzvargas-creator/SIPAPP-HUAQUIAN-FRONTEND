@@ -19,6 +19,8 @@ import ModalGenerarGRE from "./ModalGenerarGRE";
 import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import { exportarInformeTecnicoExcel, exportarInformesTecnicosExcelCombinado } from "../utils/informeTecnicoExcel";
+import { tipoInformePorValor } from "../utils/informesTecnicos";
+import { exportarInformeBloquesPdf } from "../utils/informeBloquesPdf";
 import {
   FlujoNegocio, TarjetaRelacion, Chip, ParteConsolidada,
   badgePago, badgeGeneral, money, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError,
@@ -492,13 +494,16 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     if (res.ok) cargarRelaciones();
   };
 
+  // Los informes por bloques no tienen plantilla Excel: se descargan en PDF.
+  const esInformePorBloques = (inf) => tipoInformePorValor(inf.tipo)?.formato === "bloques";
   // Reutiliza tal cual la exportación ya existente por informe (utils/informeTecnicoExcel.js) —
   // secuencial (no Promise.all) para no disparar N descargas simultáneas del navegador de golpe.
   const descargarSeleccionados = async () => {
     setDescargando(true);
     for (const id of informesSeleccionados) {
       const inf = informes.find(i => i._id === id);
-      if (inf) await exportarInformeTecnicoExcel(inf, inf.ordenTrabajo);
+      if (inf && esInformePorBloques(inf)) await exportarInformeBloquesPdf(inf, inf.ordenTrabajo);
+      else if (inf) await exportarInformeTecnicoExcel(inf, inf.ordenTrabajo);
     }
     setDescargando(false);
   };
@@ -508,11 +513,10 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   // para OTs padre con varias sub-OTs/informes.
   const descargarSeleccionadosComoLibro = async () => {
     setDescargando(true);
-    const items = informesSeleccionados
-      .map(id => informes.find(i => i._id === id))
-      .filter(Boolean)
-      .map(inf => ({ informe: inf, ot: inf.ordenTrabajo }));
+    const elegidos = informesSeleccionados.map(id => informes.find(i => i._id === id)).filter(Boolean);
+    const items = elegidos.filter(inf => !esInformePorBloques(inf)).map(inf => ({ informe: inf, ot: inf.ordenTrabajo }));
     if (items.length) await exportarInformesTecnicosExcelCombinado(items, ot.numeroOT || ot.codigo);
+    for (const inf of elegidos.filter(esInformePorBloques)) await exportarInformeBloquesPdf(inf, inf.ordenTrabajo);
     setDescargando(false);
   };
 
