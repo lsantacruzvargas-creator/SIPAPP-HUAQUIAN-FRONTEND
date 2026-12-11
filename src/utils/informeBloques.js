@@ -82,7 +82,7 @@ const protocoloServomotor = (id, variante) => protocolo(id, variante, PROTOCOLO_
 }]);
 
 const bloqueGenerales = (ot) => ({
-  id: "generales", titulo: "INFORME TÉCNICO", fijo: true, partes: [{
+  id: "generales", titulo: "INFORME TÉCNICO", partes: [{
     tipo: "pares", filas: [
       par("EMPRESA / CLIENTE", ot.empresa?.razonSocial || ""),
       par("CONTACTO", [ot.contactoNombre, ot.contactoTelefono].filter(Boolean).join(" — ")),
@@ -723,3 +723,8 @@ const CATALOGOS = {
 
 export const bloquesIniciales = (tipo, ordenTrabajo) =>
   (CATALOGOS[tipo]?.(ordenTrabajo) || []).map((b) => ({ ...b, oculto: false }));
+
+// "Informe técnico" dejó de ser fijo: los informes guardados antes de ese cambio
+// traen el flag copiado en su bloque y sin esto seguirían sin poder quitarlo.
+export const bloquesGuardados = (bloques) =>
+  bloques.map((b) => (b.id === "generales" && b.fijo ? { ...b, fijo: false } : b));

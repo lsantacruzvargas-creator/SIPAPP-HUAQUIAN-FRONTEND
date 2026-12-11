@@ -6,7 +6,7 @@ import { tipoInformePorValor, claveChecklist } from "../utils/informesTecnicos";
 import ImagenProtegida from "./ImagenProtegida";
 import TablaScroll from "./TablaScroll";
 import BloquesInforme from "./BloquesInforme";
-import { bloquesIniciales } from "../utils/informeBloques";
+import { bloquesIniciales, bloquesGuardados } from "../utils/informeBloques";
 import { comprimirFoto } from "../utils/comprimirFoto";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 w-full transition";
@@ -402,7 +402,7 @@ export default function FormInformeTecnico({ ordenTrabajo, tipo, informeExistent
   const esAdicional = tipo === "adicional";
   const porBloques = def?.formato === "bloques";
   const [bloques, setBloques] = useState(() =>
-    porBloques ? (informeExistente?.bloques?.length ? informeExistente.bloques : bloquesIniciales(tipo, ordenTrabajo)) : []
+    porBloques ? (informeExistente?.bloques?.length ? bloquesGuardados(informeExistente.bloques) : bloquesIniciales(tipo, ordenTrabajo)) : []
   );
   const [campos, setCampos] = useState(() => informeExistente?.campos ?? {
     empresa: ordenTrabajo.empresa?.razonSocial || "",
