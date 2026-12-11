@@ -15,6 +15,7 @@ import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
 import TablaScroll from "./TablaScroll";
+import ModalUnirPdf from "./ModalUnirPdf";
 import ModalGenerarGRE from "./ModalGenerarGRE";
 import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
@@ -154,6 +155,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   const [crearSubOTOpen, setCrearSubOTOpen] = useState(false);
   const [generarGREOpen, setGenerarGREOpen] = useState(false);
   const [seleccionarTipoOpen, setSeleccionarTipoOpen] = useState(false);
+  const [unirPdfOpen, setUnirPdfOpen] = useState(false);
   const [tipoElegido, setTipoElegido] = useState(null);
   const [verInforme, setVerInforme] = useState(null);
   const [editandoInforme, setEditandoInforme] = useState(null);
@@ -1013,6 +1015,11 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setUnirPdfOpen(true)}
+                  title="Une varios PDF (informe, OC, guía…) en un solo archivo y lo descarga"
+                  className="text-sm border border-teal-600 text-teal-700 px-4 py-2 rounded-lg hover:bg-teal-50 transition font-medium">
+                  Unir Archivos
+                </button>
                 {!subOTs.length && !ot.anulado && !bloqueada && puedeEditarInformeNoAprobado && (
                   <button type="button" onClick={() => setSeleccionarTipoOpen(true)}
                     className="text-sm border border-teal-600 text-teal-700 px-4 py-2 rounded-lg hover:bg-teal-50 transition font-medium">
@@ -1224,6 +1231,10 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           onClose={() => setCrearOCOpen(false)}
           onCreada={() => { setCrearOCOpen(false); cargarRelaciones(); }}
         />
+      )}
+
+      {unirPdfOpen && (
+        <ModalUnirPdf nombre={`Unificado-${ot.numeroOT || ot.codigo}`} onClose={() => setUnirPdfOpen(false)} />
       )}
 
       {seleccionarTipoOpen && (
