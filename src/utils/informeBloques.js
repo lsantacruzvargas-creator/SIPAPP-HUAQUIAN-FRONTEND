@@ -8,7 +8,7 @@ import { formatearFecha } from "./fecha";
 //
 // Bloque: { id, titulo, oculto, fijo?, partes[] } (fijo = no se puede quitar) — cada parte ocupa `span` de 12
 // columnas (12 por defecto). Tipos de parte:
-//   pares  — filas etiqueta | valor            { filas: [{ l, v, u?, ops? }] }
+//   pares  — filas etiqueta | valor            { filas: [{ l, v, u?, ops?, x? }], libre? } (x = fila agregada por el técnico)
 //   tabla  — encabezados + filas de celdas     { anchos, heads, sobre?, filas: [[celda]], libre? }
 //   fotos  — recuadros de foto de tamaño fijo  { slots: [{ l, img }] }
 //   texto  — texto largo con predeterminados   { l, v, ops? }
@@ -83,7 +83,7 @@ const protocoloServomotor = (id, variante) => protocolo(id, variante, PROTOCOLO_
 
 const bloqueGenerales = (ot) => ({
   id: "generales", titulo: "INFORME TÉCNICO", partes: [{
-    tipo: "pares", filas: [
+    tipo: "pares", libre: true, filas: [
       par("EMPRESA / CLIENTE", ot.empresa?.razonSocial || ""),
       par("CONTACTO", [ot.contactoNombre, ot.contactoTelefono].filter(Boolean).join(" — ")),
       par("ORDEN DE COMPRA"),
@@ -724,7 +724,11 @@ const CATALOGOS = {
 export const bloquesIniciales = (tipo, ordenTrabajo) =>
   (CATALOGOS[tipo]?.(ordenTrabajo) || []).map((b) => ({ ...b, oculto: false }));
 
-// "Informe técnico" dejó de ser fijo: los informes guardados antes de ese cambio
-// traen el flag copiado en su bloque y sin esto seguirían sin poder quitarlo.
+// "Informe técnico" dejó de ser fijo y su tabla admite filas extra: los informes
+// guardados antes de esos cambios traen el bloque copiado tal como era entonces.
 export const bloquesGuardados = (bloques) =>
-  bloques.map((b) => (b.id === "generales" && b.fijo ? { ...b, fijo: false } : b));
+  bloques.map((b) => (b.id !== "generales" ? b : {
+    ...b,
+    fijo: false,
+    partes: b.partes.map((p) => (p.tipo === "pares" ? { ...p, libre: true } : p)),
+  }));

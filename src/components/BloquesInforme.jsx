@@ -58,7 +58,7 @@ function TituloParte({ titulo }) {
   return <div className={`${AZUL} ${BORDE} border-b-0 px-2 py-1.5 text-xs font-bold text-center`}>{titulo}</div>;
 }
 
-function PartePares({ parte, onParte }) {
+function PartePares({ parte, onParte, soloLectura }) {
   const setFila = (i, cambio) => onParte({ ...parte, filas: reemplazar(parte.filas, i, { ...parte.filas[i], ...cambio }) });
   return (
     <div>
@@ -69,15 +69,27 @@ function PartePares({ parte, onParte }) {
           {parte.filas.map((f, i) => (
             <tr key={i}>
               <td className={`${BORDE} ${AZUL} p-0`}>
-                <input value={f.l} onChange={(e) => setFila(i, { l: e.target.value })} aria-label="Etiqueta" className={ETIQUETA} />
+                <input value={f.l} onChange={(e) => setFila(i, { l: e.target.value })} aria-label="Etiqueta"
+                  placeholder={f.x ? "ETIQUETA" : undefined} className={`${ETIQUETA} placeholder:text-white/50`} />
               </td>
               <td className={`${BORDE} bg-white p-0`}>
-                <Valor c={{ ...f, t: "v" }} onV={(v) => setFila(i, { v })} />
+                <div className="flex items-center">
+                  <div className="flex-1 min-w-0"><Valor c={{ ...f, t: "v" }} onV={(v) => setFila(i, { v })} /></div>
+                  {f.x && !soloLectura && (
+                    <button type="button" title="Quitar fila" aria-label="Quitar fila"
+                      onClick={() => onParte({ ...parte, filas: parte.filas.filter((_, k) => k !== i) })}
+                      className="shrink-0 text-red-400 hover:text-red-600 px-2">✕</button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {parte.libre && !soloLectura && (
+        <button type="button" onClick={() => onParte({ ...parte, filas: [...parte.filas, { l: "", v: "", x: 1 }] })}
+          className="text-xs text-gray-500 hover:text-amber-600 transition mt-2">+ agregar fila</button>
+      )}
     </div>
   );
 }
