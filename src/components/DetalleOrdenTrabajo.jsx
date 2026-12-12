@@ -124,13 +124,16 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   // y Supervisor quedaron afuera (corrección explícita del usuario — antes
   // sí podían) — mismo set que ROLES_CREAN_EDITAN_INFORME en el backend.
   const puedeEditarInformeNoAprobado = puedeAprobarInforme || esTecnico;
+  // Asistente (Administración) edita informes existentes no aprobados, pero
+  // no los crea — mismo set que ROLES_EDITAN_INFORME en el backend.
+  const puedeEditarInformeExistente = puedeEditarInformeNoAprobado || rolActual === "asistente";
   // Un informe ya aprobado no lo edita nadie — hay que desaprobarlo primero
   // (checkbox de arriba) para poder corregirlo.
   const puedeEditarInformeAprobado = false;
   // Con la OT o el informe pagados solo Jefatura lo corrige, aunque esté aprobado (backend: PUT /informes-tecnicos/:id).
   const puedeModificarInforme = (inf) => !inf.anulado && ((inf.bloqueadoPorPago ?? ot.bloqueadoPorPago)
     ? rolActual === "jefatura"
-    : (inf.aprobado ? puedeEditarInformeAprobado : puedeEditarInformeNoAprobado));
+    : (inf.aprobado ? puedeEditarInformeAprobado : puedeEditarInformeExistente));
   // Mismo set de roles que ya tiene acceso a /facturacion-electronica/guias —
   // técnico (y cualquier otro rol sin acceso a esa ruta) no ve este card.
   const puedeGenerarGRE = ["admin", "asistente", "facturacion", "almacenero", "jefatura", "planner", "coordinadora"].includes(rolActual);

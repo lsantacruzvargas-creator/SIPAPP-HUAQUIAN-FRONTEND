@@ -73,6 +73,9 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   // y Supervisor quedaron afuera (corrección explícita del usuario — antes
   // sí podían) — mismo set que ROLES_CREAN_EDITAN_INFORME en el backend.
   const puedeEditarInformeNoAprobado = puedeAprobarInforme || esTecnico;
+  // Asistente (Administración) edita informes existentes no aprobados, pero
+  // no los crea — mismo set que ROLES_EDITAN_INFORME en el backend.
+  const puedeEditarInformeExistente = puedeEditarInformeNoAprobado || rolActual === "asistente";
   // Un informe ya aprobado no lo edita nadie — hay que desaprobarlo primero
   // (checkbox de arriba) para poder corregirlo.
   const puedeEditarInformeAprobado = false;
@@ -82,7 +85,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   // Con la OT o el informe pagados solo Jefatura lo corrige, aunque esté aprobado (backend: PUT /informes-tecnicos/:id).
   const puedeModificarInforme = (inf) => !inf.anulado && ((inf.bloqueadoPorPago ?? ot.bloqueadoPorPago)
     ? rolActual === "jefatura"
-    : (inf.aprobado ? puedeEditarInformeAprobado : puedeEditarInformeNoAprobado));
+    : (inf.aprobado ? puedeEditarInformeAprobado : puedeEditarInformeExistente));
   // Estado (Encargado Intervención) y Progreso (Encargado Prueba) — mismo
   // criterio que DetalleOrdenTrabajo.jsx: cards independientes del fieldset,
   // editables por el técnico cuyo nombre coincide con encargado/encargado2.
