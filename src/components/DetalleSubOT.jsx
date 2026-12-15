@@ -391,7 +391,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                 rows={2} className={`${INP} resize-none`} />
             </div>
 
-            <div className="border border-gray-100 rounded-xl p-4 bg-gray-50/50">
+            <div hidden className="border border-gray-100 rounded-xl p-4 bg-gray-50/50">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Datos del equipo</p>
               <div className="grid grid-cols-3 gap-4">
                 <div>
