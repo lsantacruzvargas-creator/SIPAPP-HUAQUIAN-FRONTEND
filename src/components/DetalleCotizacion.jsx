@@ -34,13 +34,15 @@ const codigoDeGuia = (g) => `${g.serie}-${String(g.correlativo).padStart(4, "0")
 // El descuento global es sobre la SUMA de subtotales (no por ítem, ver
 // items[].descuento) y se aplica antes del IGV — `subtotal` sigue siendo el
 // bruto para mostrarlo tal cual, IGV/total ya salen sobre la base descontada.
-function calcular(sub, descuentoPct = 0) {
+// `afectoIgv: false` = venta al exterior: sin IGV, el total es la base (solo formato estándar).
+function calcular(sub, descuentoPct = 0, afectoIgv = true) {
   const s = r2(Number(sub)) || 0;
   const pct = Math.min(100, Math.max(0, Number(descuentoPct) || 0));
   const descuento = r2(s * (pct / 100));
   const subtotalConDescuento = r2((s - descuento));
-  const igv = r2(subtotalConDescuento * 0.18);
+  const igv = afectoIgv ? r2(subtotalConDescuento * 0.18) : 0;
   return {
+    afectoIgv,
     subtotal: s,
     descuentoPorcentaje: pct,
     descuento,
@@ -67,6 +69,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     empresa: inicial.empresa?._id || "",
     tipo: inicial.tipo || "venta",
     moneda: inicial.moneda || "PEN",
+    afectoIgv: inicial.afectoIgv !== false,
     // Mismo fix que ModalNuevaCotizacion.jsx: estos valores por defecto
     // van directo al estado, no solo mostrados con `|| "default"` en el
     // input — si no, quedaban vacíos al guardar aunque en pantalla se
@@ -265,7 +268,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     const { name, value } = e.target;
     setForm(prev => ({
       ...prev,
-      [name]: value,
+      [name]: e.target.type === "checkbox" ? e.target.checked : value,
       ...(name === "empresa" ? { planta: "", personaContacto: "", jefeSupervisorSolicitante: "" } : {}),
       ...(name === "planta" ? {
         personaContacto: "",
@@ -456,7 +459,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     ? calcularGloria(usarTotalesDeItems ? subtotalItems : form.subtotal, form.gastosGeneralesPorcentaje, form.utilidadPorcentaje)
     : esAlicorp
     ? calcularAlicorp(usarTotalesDeItems ? subtotalItems : form.subtotal, form.gastosGeneralesPorcentaje, form.utilidadPorcentaje)
-    : calcular(usarTotalesDeItems ? subtotalItems : form.subtotal, form.descuentoPorcentaje);
+    : calcular(usarTotalesDeItems ? subtotalItems : form.subtotal, form.descuentoPorcentaje, form.afectoIgv);
 
   // Arma el objeto para el PDF con lo que hay en pantalla ahora mismo, sin
   // depender de que se haya guardado antes (Guardar cambios cierra el modal).
@@ -547,6 +550,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
       moneda: form.moneda,
       subtotal: totalesMostrados.subtotal,
       descuentoPorcentaje: totalesMostrados.descuentoPorcentaje,
+      afectoIgv: totalesMostrados.afectoIgv !== false,
       igv: totalesMostrados.igv,
       total: totalesMostrados.total,
       numeroGuiaEmision: form.numeroGuiaEmision,
@@ -1277,9 +1281,15 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
                           </p>
                         )}
                       </div>
+                      <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+                        <input type="checkbox" name="afectoIgv" checked={form.afectoIgv} onChange={handleChange}
+                          disabled={empresaMonedaFijas} className="rounded border-gray-300" />
+                        Afecto a IGV
+                        {!form.afectoIgv && <span className="text-xs text-amber-600">— venta al exterior, sin IGV</span>}
+                      </label>
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <div className="text-center">
-                          <p className="text-xs text-gray-400">IGV 18%</p>
+                          <p className="text-xs text-gray-400">{form.afectoIgv ? "IGV 18%" : "IGV (no afecto)"}</p>
                           <p className="font-semibold text-gray-700">{totalesMostrados.igv.toFixed(2)}</p>
                         </div>
                         <div className="text-center">

@@ -1,7 +1,10 @@
 import { useState, useRef } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
+import { TIPO_DOC_NO_DOMICILIADO, docExtranjeroValido } from "../utils/catalogosSunat";
 
-const FORM_VACIO = { razonSocial: "", ruc: "", direccion: "", alias: "", requiereHes: false, requiereActaConformidad: false, plantas: [] };
+const DOC_EXTRANJERO_VACIO = { tipo: "B", numero: "", pais: "" };
+const FORM_VACIO = { razonSocial: "", ruc: "", direccion: "", alias: "", requiereHes: false, requiereActaConformidad: false, plantas: [],
+  extranjero: false, docExtranjero: DOC_EXTRANJERO_VACIO };
 const PLANTA_VACIA = {
   nombre: "", ubigeo: "", direccion: "",
   supervisorNombre: "", supervisorTelefono: "", supervisorCorreo: "",
@@ -19,7 +22,10 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
     empresa
       ? {
         razonSocial: empresa.razonSocial,
-        ruc: empresa.ruc,
+        ruc: empresa.ruc || "",
+        // Cliente del exterior: sin RUC, se le factura con su documento de no domiciliado (factura de exportación).
+        extranjero: !!empresa.docExtranjero?.numero,
+        docExtranjero: { ...DOC_EXTRANJERO_VACIO, ...(empresa.docExtranjero || {}) },
         direccion: empresa.direccion || "",
         alias: empresa.alias || "",
         requiereHes: empresa.requiereHes || false,
@@ -179,13 +185,23 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
       // error falso de "no se pudo obtener la razón social" y el reintento
       // manual del usuario.
       if (consultaRucRef.current) await consultaRucRef.current;
-      if (!form.razonSocial.trim()) {
+      if (form.extranjero) {
+        if (!form.razonSocial.trim()) return setError("Escribe la razón social del cliente del exterior.");
+        if (!docExtranjeroValido(form.docExtranjero.numero)) {
+          return setError("El documento del cliente del exterior admite letras, números y guiones (hasta 15).");
+        }
+      } else if (!form.razonSocial.trim()) {
         setError("No se pudo obtener la razón social para este RUC. Verifica que el RUC sea correcto.");
         return;
       }
+      const { extranjero, ...resto } = form;
+      // `docExtranjero: null` le dice al backend que quite el documento al volver a cliente local.
+      const cuerpo = extranjero
+        ? { ...resto, ruc: "", docExtranjero: { ...resto.docExtranjero, numero: resto.docExtranjero.numero.trim() } }
+        : { ...resto, docExtranjero: null };
       const res = await fetchAuth(
         empresa ? `/empresas/${empresa._id}` : "/empresas",
-        { method: empresa ? "PUT" : "POST", body: JSON.stringify(form) }
+        { method: empresa ? "PUT" : "POST", body: JSON.stringify(cuerpo) }
       );
       const data = await res.json();
       if (!res.ok) return setError(data.mensaje || "Error al guardar");
@@ -211,10 +227,15 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
         )}
 
         <form onSubmit={guardar} className="grid grid-cols-2 gap-4">
+          <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={form.extranjero}
+              onChange={(e) => setForm({ ...form, extranjero: e.target.checked })} className="w-4 h-4" />
+            Cliente del exterior (no domiciliado, sin RUC) — se le emite factura de exportación
+          </label>
           <div className="col-span-2" >
             <label className="block text-xs font-medium text-gray-600 mb-1">Razón social</label>
             <input
-              disabled
+              disabled={!form.extranjero}
               name="razonSocial"
               value={form.razonSocial}
               onChange={handleChange}
@@ -222,6 +243,30 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:bg-gray-100 disabled:text-gray-500"
             />
           </div>
+          {form.extranjero ? (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Tipo de documento</label>
+                <select value={form.docExtranjero.tipo}
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, tipo: e.target.value } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                  {TIPO_DOC_NO_DOMICILIADO.map((t) => <option key={t.valor} value={t.valor}>{t.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">N° de documento (identificación tributaria de su país)</label>
+                <input value={form.docExtranjero.numero} maxLength={15} placeholder="Ej. 0993379186001"
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, numero: e.target.value.toUpperCase() } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">País</label>
+                <input value={form.docExtranjero.pais} maxLength={60} placeholder="Ej. Ecuador"
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, pais: e.target.value } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400" />
+              </div>
+            </>
+          ) : (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
               RUC{buscandoRuc && <span className="text-gray-400 font-normal"> — Consultando…</span>}
@@ -236,6 +281,7 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
             />
           </div>
+          )}
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">Alias</label>
             <input
@@ -248,7 +294,7 @@ export default function ModalEmpresa({ empresa, onClose, onGuardada }) {
           <div className="col-span-2">
             <label className="block text-xs font-medium text-gray-600 mb-1">Dirección</label>
             <input
-              disabled
+              disabled={!form.extranjero}
               name="direccion"
               value={form.direccion}
               onChange={handleChange}

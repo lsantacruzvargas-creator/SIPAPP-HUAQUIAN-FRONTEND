@@ -92,6 +92,23 @@ export const MOTIVO_ND = [
   { valor: "12", label: "12 — Ajustes afectos al IVAP" },
 ];
 
+// Catálogo 51 — tipos de operación de exportación (espejo de Backend/src/utils/exportacionCpe.js).
+export const OPERACIONES_EXPORTACION = [
+  { valor: "0200", label: "Exportación de bienes", tipoItem: "bien" },
+  { valor: "0201", label: "Exportación de servicios – prestados íntegramente en el país", tipoItem: "servicio" },
+  { valor: "0208", label: "Exportación de servicios – prestados parcialmente en el extranjero", tipoItem: "servicio" },
+];
+// Cliente no domiciliado (sin RUC), catálogo 06 — como en el SEE-SOL de SUNAT.
+export const TIPO_DOC_NO_DOMICILIADO = [
+  { valor: "0", label: "0 — Doc. tributario no domiciliado sin RUC" },
+  { valor: "B", label: "B — Doc. identidad país de residencia (no domiciliado)" },
+  { valor: "7", label: "7 — Pasaporte" },
+];
+export const esNoDomiciliado = (schemeID) => TIPO_DOC_NO_DOMICILIADO.some((t) => t.valor === schemeID);
+export const docExtranjeroValido = (numDoc) => /^[A-Za-z0-9-]{1,15}$/.test((numDoc || "").trim());
+export const MSG_OC_SIN_IGV =
+  "Esta OC es de una cotización sin IGV (venta al exterior): su factura es de exportación. Emítela con la opción Exportación.";
+
 export function itemVacioComprobante() {
   return {
     _key: Date.now() + Math.random(),

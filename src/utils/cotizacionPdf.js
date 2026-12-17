@@ -336,7 +336,7 @@ export const exportarCotizacionPdf = async (cotizacion) => {
       [`DESCUENTO (${descuentoPct}%)`, `- ${simboloDoc} ${descuentoMonto.toFixed(2)}`, [255, 255, 255], false],
     ] : []),
     ["SUBTOTAL", `${simboloDoc} ${subtotalNeto.toFixed(2)}`, [255, 255, 255], false],
-    ["I.G.V. (18%)", `${simboloDoc} ${Number(cotizacion.igv).toFixed(2)}`, [255, 255, 255], false],
+    [cotizacion.afectoIgv === false ? "I.G.V. (NO AFECTO)" : "I.G.V. (18%)", `${simboloDoc} ${Number(cotizacion.igv).toFixed(2)}`, [255, 255, 255], false],
     ["VALOR TOTAL DE LA OFERTA", `${simboloDoc} ${Number(cotizacion.total).toFixed(2)}`, [255, 255, 255], true],
   ];
   totales.forEach(([label, valor, bg, negrita]) => {
@@ -435,7 +435,9 @@ export const exportarCotizacionPdf = async (cotizacion) => {
   doc.setFont("helvetica", "bold");
   doc.text("OBSERVACIONES:", M + 2, y); y += 4.2;
   doc.setFont("helvetica", "normal");
-  doc.text("* El valor total de la oferta INCLUYE IGV", M + 2, y); y += 4.2;
+  doc.text(cotizacion.afectoIgv === false
+    ? "* Venta al exterior: el valor total de la oferta NO está afecto al IGV"
+    : "* El valor total de la oferta INCLUYE IGV", M + 2, y); y += 4.2;
   const repuestosLineas = doc.splitTextToSize(REPUESTOS_TEXTO, colPagoW - 4);
   doc.text(repuestosLineas, M + 2, y); y += repuestosLineas.length * 4.2;
   y += 2;

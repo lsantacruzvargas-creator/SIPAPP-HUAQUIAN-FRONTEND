@@ -42,7 +42,7 @@ export default function Empresas() {
     // tira TypeError apenas hay una empresa sin RUC que no matchea por
     // nombre, y filter() completo revienta silenciosamente (el input parece
     // "no hacer nada").
-    return e.razonSocial?.toLowerCase().includes(q) || e.ruc?.toLowerCase().includes(q);
+    return e.razonSocial?.toLowerCase().includes(q) || e.ruc?.toLowerCase().includes(q) || e.docExtranjero?.numero?.toLowerCase().includes(q);
   });
 
   const abrirNuevo = () => {
@@ -101,7 +101,7 @@ export default function Empresas() {
                   <td className="px-4 py-3 font-mono text-gray-400 text-xs">{e.codigo}</td>
                   <td className="px-4 py-3 font-medium">{e.alias}</td>
                   <td className="px-4 py-3">{e.razonSocial}</td>
-                  <td className="px-4 py-3">{e.ruc}</td>
+                  <td className="px-4 py-3">{e.ruc || (e.docExtranjero?.numero ? `${e.docExtranjero.numero} (exterior)` : "")}</td>
                   <td className="px-4 py-3 text-right space-x-3">
                     <button
                       onClick={() => abrirEditar(e)}

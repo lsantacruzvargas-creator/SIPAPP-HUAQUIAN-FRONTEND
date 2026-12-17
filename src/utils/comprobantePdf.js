@@ -96,6 +96,20 @@ export async function generarComprobantePdf(comprobante, { logoUrl = "/assets/lo
     }
   }
 
+  if (comprobante.exportacion?.tipoOperacion) {
+    y += 6;
+    doc.setFont("helvetica", "bold");
+    doc.text("Operación:", margin, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Exportación (${comprobante.exportacion.tipoOperacion})`, margin + doc.getTextWidth("Operación:__"), y);
+    if (comprobante.exportacion.nota) {
+      const lineasNota = doc.splitTextToSize(comprobante.exportacion.nota, 180);
+      y += 5;
+      doc.text(lineasNota, margin, y);
+      y += (lineasNota.length - 1) * 4;
+    }
+  }
+
   if (comprobante.numeroOrdenCompra) {
     y += 6;
     doc.setFont("helvetica", "bold");

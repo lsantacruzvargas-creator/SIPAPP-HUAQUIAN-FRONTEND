@@ -14,8 +14,10 @@ import { fusionarBloqueo } from "../utils/bloqueoPago";
 const INP    = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 w-full transition";
 const INP_RO = "border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 w-full cursor-not-allowed";
 
-function calcular(sub, retencionPct = 0) {
+// `afectoIgv: false` = factura de exportación: sin IGV, detracción ni retención.
+function calcular(sub, retencionPct = 0, afectoIgv = true) {
   const s = r2(Number(sub)) || 0;
+  if (!afectoIgv) return { igv: 0, total: s, detraccion: 0, retencion: 0, totalAPagar: s };
   const igv = r2(s * 0.18);
   const total = r2((s + igv));
   // Con retención del IGV no hay detracción — mismo cálculo que routes/facturas.js.
@@ -90,7 +92,8 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
       ? aInputFecha(inicial.fechaSalida) : "",
   });
   const retencionPct = inicial.retencionPorcentaje || 0;
-  const [calc, setCalc]           = useState(calcular(subtotalInicial, retencionPct));
+  const afectoIgv = inicial.afectoIgv !== false;
+  const [calc, setCalc]           = useState(calcular(subtotalInicial, retencionPct, afectoIgv));
   const [ocVinculada, setOC]      = useState(inicial.ordenCompra || null);
   const [empresas, setEmpresas]   = useState([]);
   const [buscadorOC, setBOC]      = useState(false);
@@ -198,7 +201,7 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === "subtotal") setCalc(calcular(value, retencionPct));
+    if (name === "subtotal") setCalc(calcular(value, retencionPct, afectoIgv));
     setForm(prev => ({
       ...prev,
       [name]: value,
@@ -211,7 +214,7 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
     setBOC(false);
     setForm(prev => {
       const nuevoSub = prev.subtotal || (oc.subtotal > 0 ? String(oc.subtotal) : prev.subtotal);
-      if (!prev.subtotal && oc.subtotal > 0) setCalc(calcular(oc.subtotal, retencionPct));
+      if (!prev.subtotal && oc.subtotal > 0) setCalc(calcular(oc.subtotal, retencionPct, afectoIgv));
       return {
         ...prev,
         empresa:     prev.empresa     || oc.empresa?._id || "",
@@ -547,7 +550,7 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
               </div>
               <div className="grid grid-cols-3 gap-3 text-sm">
                 <div className="text-center">
-                  <p className="text-xs text-gray-400">IGV 18%</p>
+                  <p className="text-xs text-gray-400">{afectoIgv ? "IGV 18%" : "IGV (no afecto)"}</p>
                   <p className="font-semibold text-gray-700">{money(calc.igv, inicial.moneda)}</p>
                 </div>
                 <div className="text-center">

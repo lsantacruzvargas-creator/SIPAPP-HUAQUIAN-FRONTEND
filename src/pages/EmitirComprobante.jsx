@@ -18,6 +18,11 @@ import {
   calcularLineaComprobante,
   totalesComprobante,
   documentoValido,
+  OPERACIONES_EXPORTACION,
+  TIPO_DOC_NO_DOMICILIADO,
+  esNoDomiciliado,
+  docExtranjeroValido,
+  MSG_OC_SIN_IGV,
   serieValida,
   formatearGuiaRemision,
   parsearGuiaRemision,
@@ -66,6 +71,12 @@ export default function EmitirComprobante() {
   const [montoRedondeo, setMontoRedondeo] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [informacionRelacionada, setInformacionRelacionada] = useState("");
+  // Factura de exportación (catálogo 51 0200/0201/0208), como en el SEE-SOL de SUNAT: cliente no
+  // domiciliado, ítems con afectación 40, sin IGV, detracción ni retención.
+  const [exportacion, setExportacion] = useState(false);
+  const [tipoExportacion, setTipoExportacion] = useState("0200");
+  const [notaExportacion, setNotaExportacion] = useState("");
+  const [clientesExterior, setClientesExterior] = useState([]);
   const [detraccionAplica, setDetraccionAplica] = useState(false);
   const [detraccionCodigoBien, setDetraccionCodigoBien] = useState("");
   const [detraccionPorcentaje, setDetraccionPorcentaje] = useState("");
@@ -111,6 +122,40 @@ export default function EmitirComprobante() {
 
   const esNota = tipoDoc === "07" || tipoDoc === "08";
 
+  const aAfectacion = (lista, afectacion) => lista.map((i) => ({
+    ...i, afectacion, precioUnitario: precioUnitarioDesdeValor(i.valorUnitario, afectacion),
+  }));
+  const notaDeCliente = (e) => [e?.direccion, e?.docExtranjero?.pais?.toUpperCase()].filter(Boolean).join(" - ");
+
+  useEffect(() => {
+    if (!exportacion || clientesExterior.length) return;
+    fetchAuth("/empresas").then((r) => (r.ok ? r.json() : []))
+      .then((d) => setClientesExterior((Array.isArray(d) ? d : []).filter((e) => e.docExtranjero?.numero)))
+      .catch(() => {});
+  }, [exportacion, clientesExterior.length]);
+
+  const activarExportacion = (on) => {
+    setExportacion(on);
+    setItems((prev) => aAfectacion(prev, on ? "40" : "10"));
+    if (on) {
+      setDetraccionAplica(false);
+      setRetencionAplica(false);
+      setTipoExportacion(tipoBienServicio === "servicio" ? "0201" : "0200");
+      setReceptor({ schemeID: "B", numDoc: "", nombre: "" });
+    } else {
+      setNotaExportacion("");
+      setReceptor(RECEPTOR_VACIO);
+    }
+    rucResuelto.current = "";
+  };
+
+  const elegirClienteExterior = (id) => {
+    const e = clientesExterior.find((x) => x._id === id);
+    if (!e) return;
+    setReceptor({ schemeID: e.docExtranjero.tipo || "B", numDoc: e.docExtranjero.numero, nombre: e.razonSocial || "" });
+    if (!notaExportacion.trim()) setNotaExportacion(notaDeCliente(e));
+  };
+
   // El mensaje se muestra arriba y el botón Emitir está al pie del formulario.
   useEffect(() => {
     if (error) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -142,7 +187,16 @@ export default function EmitirComprobante() {
     setTipoDoc("01");
     setSerie(SERIE_POR_TIPO["01"]);
     const emp = oc.empresa;
-    if (emp) {
+    // OC de una cotización sin IGV: venta al exterior, se factura como exportación a su cliente no domiciliado.
+    const exterior = oc.afectoIgv === false;
+    const afectacion = exterior ? "40" : "10";
+    setExportacion(exterior);
+    if (exterior) {
+      setReceptor({ schemeID: emp?.docExtranjero?.tipo || "B", numDoc: emp?.docExtranjero?.numero || "", nombre: emp?.razonSocial || "" });
+      setNotaExportacion(notaDeCliente(emp));
+      setDetraccionAplica(false);
+      setRetencionAplica(false);
+    } else if (emp) {
       setReceptor({ schemeID: "6", numDoc: emp.ruc || "", nombre: emp.razonSocial || "" });
       if (emp.razonSocial) rucResuelto.current = emp.ruc || "";
     }
@@ -157,6 +211,7 @@ export default function EmitirComprobante() {
     const esServicio = cotBase?.tipo === "servicio";
     const unidad = esServicio ? "ZZ" : "NIU";
     setTipoBienServicio(esServicio ? "servicio" : "bien");
+    if (exterior) setTipoExportacion(esServicio ? "0201" : "0200");
     if (cotBase?.moneda) setMoneda(cotBase.moneda);
 
     const linea = (descripcion, monto) => {
@@ -167,8 +222,8 @@ export default function EmitirComprobante() {
         cantidad: 1,
         unidad,
         valorUnitario: valor,
-        precioUnitario: precioUnitarioDesdeValor(valor, "10"),
-        afectacion: "10",
+        precioUnitario: precioUnitarioDesdeValor(valor, afectacion),
+        afectacion,
         descuentoPorcentaje: 0,
       };
     };
@@ -216,8 +271,8 @@ export default function EmitirComprobante() {
       cantidad: i.cantidad,
       unidad,
       valorUnitario: i.valorUnitario,
-      precioUnitario: precioUnitarioDesdeValor(i.valorUnitario, "10"),
-      afectacion: "10",
+      precioUnitario: precioUnitarioDesdeValor(i.valorUnitario, afectacion),
+      afectacion,
       descuentoPorcentaje: descPct,
     })));
   };
@@ -255,7 +310,8 @@ export default function EmitirComprobante() {
   const cambiarTipoDoc = (t) => {
     setTipoDoc(t);
     setSerie(SERIE_POR_TIPO[t]);
-    if (t === "01") setReceptor((r) => ({ ...r, schemeID: "6" }));
+    if (t !== "01" && exportacion) activarExportacion(false);
+    if (t === "01" && !exportacion) setReceptor((r) => ({ ...r, schemeID: "6" }));
     else setRetencionAplica(false);
     if (t !== "07" && t !== "08") {
       setReferencia(REFERENCIA_VACIA);
@@ -295,6 +351,7 @@ export default function EmitirComprobante() {
 
   const cambiarTipoBienServicio = (valor) => {
     setTipoBienServicio(valor);
+    if (exportacion) setTipoExportacion((t) => (valor === "bien" ? "0200" : t === "0200" ? "0201" : t));
     setItems(items.map((i) => ({
       ...i,
       unidad: valor === "servicio" ? "ZZ" : (i.unidad === "ZZ" ? "NIU" : i.unidad),
@@ -303,7 +360,7 @@ export default function EmitirComprobante() {
 
   const agregarItem = () => setItems([
     ...items,
-    { ...itemVacioComprobante(), unidad: tipoBienServicio === "servicio" ? "ZZ" : "NIU" },
+    { ...itemVacioComprobante(), unidad: tipoBienServicio === "servicio" ? "ZZ" : "NIU", ...(exportacion ? { afectacion: "40" } : {}) },
   ]);
   const eliminarItem = (key) => setItems(items.filter((i) => i._key !== key));
 
@@ -475,8 +532,18 @@ export default function EmitirComprobante() {
       return "La guía de remisión relacionada debe tener el formato SERIE-NÚMERO (ej. T001-00001234).";
     }
     if (!receptor.numDoc.trim() || !receptor.nombre.trim()) return "Los datos del receptor son requeridos.";
-    if (tipoDoc === "01" && receptor.schemeID !== "6") return "La factura requiere un receptor con RUC.";
-    if (!documentoValido(receptor.schemeID, receptor.numDoc)) {
+    if (exportacion) {
+      if (!esNoDomiciliado(receptor.schemeID)) return "En una factura de exportación el cliente se identifica con un documento de no domiciliado.";
+      if (!docExtranjeroValido(receptor.numDoc)) return "El documento del cliente del exterior admite letras, números y guiones (hasta 15).";
+      if (detraccionAplica || retencionAplica) return "Una factura de exportación no lleva detracción ni retención del IGV.";
+      if (items.some((i) => i.afectacion !== "40")) return "En una factura de exportación todos los ítems van con afectación 40 (Exportación).";
+    }
+    if (!esNota && ocOrigen?.afectoIgv === false && !exportacion) return MSG_OC_SIN_IGV;
+    if (!esNota && !exportacion && items.some((i) => i.afectacion === "40")) {
+      return "La afectación 40 (Exportación) solo va en una factura de exportación: marca «Exportación».";
+    }
+    if (!exportacion && tipoDoc === "01" && receptor.schemeID !== "6") return "La factura requiere un receptor con RUC.";
+    if (!exportacion && !documentoValido(receptor.schemeID, receptor.numDoc)) {
       return receptor.schemeID === "6"
         ? "El RUC del receptor debe tener 11 dígitos."
         : receptor.schemeID === "1"
@@ -589,6 +656,7 @@ export default function EmitirComprobante() {
           ...(ordenCompraId ? { ordenCompra: ordenCompraId } : {}),
           ...(ocOrigen && partidasOC.length ? { partidasOC } : {}),
           facturaInternaDesdeCliente: !!ocOrigen,
+          ...(exportacion ? { exportacion: { tipoOperacion: tipoExportacion, nota: notaExportacion.trim() } } : {}),
           ...(parsearGuiaRemision(guiaRelacionada) ? { guiaRelacionada: parsearGuiaRemision(guiaRelacionada) } : {}),
           ...(detraccionAplica ? {
             detraccion: {
@@ -640,7 +708,8 @@ export default function EmitirComprobante() {
     const factPayload = {
       numeroFactura:      dataCpe.serie,
       fechaEmision:       fechaHoyLima(),
-      subtotal:           totales.base,
+      // Exportación: sin IGV y el cargo (flete, embalaje) también se cobra: el total del comprobante.
+      subtotal:           exportacion ? totalGeneral : totales.base,
       moneda,
       descripcion:        ocOrigen.descripcion || ocOrigen.titulo || "",
       encargado:          ocOrigen.encargado || "",
@@ -695,6 +764,9 @@ export default function EmitirComprobante() {
     setMontoRedondeo("");
     setObservaciones("");
     setInformacionRelacionada("");
+    setExportacion(false);
+    setTipoExportacion("0200");
+    setNotaExportacion("");
     setDetraccionAplica(false);
     setDetraccionCodigoBien("");
     setDetraccionPorcentaje("");
@@ -771,6 +843,38 @@ export default function EmitirComprobante() {
             </button>
           ))}
         </div>
+
+        {/* Exportación: solo factura. Una OC sin IGV va siempre como exportación; una OC gravada, nunca. */}
+        {tipoDoc === "01" && (
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4 mb-5">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-600">
+              <input type="checkbox" checked={exportacion} className="w-4 h-4"
+                disabled={ro || !!ocOrigen}
+                title={ocOrigen ? "Lo define la orden de compra (su cotización es con o sin IGV)." : undefined}
+                onChange={(e) => activarExportacion(e.target.checked)} />
+              Exportación (cliente del exterior, sin IGV)
+            </label>
+            {exportacion && (
+              <div className="grid grid-cols-2 gap-4 mt-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Tipo de exportación<Oblig /></label>
+                  <select value={tipoExportacion} onChange={(e) => setTipoExportacion(e.target.value)} disabled={ro}
+                    className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500">
+                    {OPERACIONES_EXPORTACION.map((o) => <option key={o.valor} value={o.valor}>{o.valor} — {o.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Nota de exportación (Incoterm, dirección y país del cliente)</label>
+                  <textarea value={notaExportacion} onChange={(e) => setNotaExportacion(e.target.value)} disabled={ro} rows={2} maxLength={500}
+                    className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500" />
+                </div>
+                <p className="col-span-2 text-xs text-gray-400">
+                  Los ítems van con afectación 40 (Exportación): sin IGV, detracción ni retención.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Cabecera */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
@@ -920,13 +1024,24 @@ export default function EmitirComprobante() {
         {/* Receptor */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Receptor</p>
+          {exportacion && !ro && (
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-gray-500 mb-1">Cliente del exterior registrado</label>
+              <select value="" onChange={(e) => elegirClienteExterior(e.target.value)} className="w-full input-field w-auto">
+                <option value="">{clientesExterior.length ? "— Autocompletar desde Empresas —" : "— Sin clientes del exterior en Empresas —"}</option>
+                {clientesExterior.map((e) => (
+                  <option key={e._id} value={e._id}>{e.razonSocial} — {e.docExtranjero.numero}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">Tipo de documento</label>
               <select name="schemeID" value={receptor.schemeID} onChange={handleReceptor}
-                disabled={ro || tipoDoc === "01"}
+                disabled={ro || (tipoDoc === "01" && !exportacion)}
                 className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500">
-                {TIPO_DOC_RECEPTOR.map((t) => (
+                {(exportacion ? TIPO_DOC_NO_DOMICILIADO : TIPO_DOC_RECEPTOR).map((t) => (
                   <option key={t.valor} value={t.valor}>{t.label}</option>
                 ))}
               </select>
@@ -1015,7 +1130,7 @@ export default function EmitirComprobante() {
                     </td>
                     <td className="px-3 py-2">
                       <select value={item.afectacion} onChange={(e) => handleItem(item._key, "afectacion", e.target.value)}
-                        disabled={ro || montosFijos} className="w-full input-field w-auto">
+                        disabled={ro || montosFijos || exportacion} className="w-full input-field w-auto">
                         {AFECTACION_IGV.map((a) => (
                           <option key={a.valor} value={a.valor}>{a.label}</option>
                         ))}
@@ -1125,7 +1240,7 @@ export default function EmitirComprobante() {
             <>
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-500 mb-3">
-                  <input type="checkbox" checked={detraccionAplica} disabled={ro}
+                  <input type="checkbox" checked={detraccionAplica} disabled={ro || exportacion}
                     onChange={(e) => {
                       const marcado = e.target.checked;
                       setDetraccionAplica(marcado);
@@ -1196,7 +1311,7 @@ export default function EmitirComprobante() {
               {tipoDoc === "01" && (
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-500 mb-3">
-                  <input type="checkbox" checked={retencionAplica} disabled={ro}
+                  <input type="checkbox" checked={retencionAplica} disabled={ro || exportacion}
                     onChange={(e) => {
                       setRetencionAplica(e.target.checked);
                       if (e.target.checked) setDetraccionAplica(false);

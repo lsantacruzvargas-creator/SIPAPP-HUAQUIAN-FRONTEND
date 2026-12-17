@@ -64,7 +64,7 @@ export default function SelectorEmpresas({ empresas, onClose, onSeleccionar, onC
                   <p className="text-sm font-medium text-gray-800 truncate">
                     {e.alias ? `${e.alias} — ` : ""}{e.razonSocial}
                   </p>
-                  <p className="text-xs text-gray-400">{e.ruc}</p>
+                  <p className="text-xs text-gray-400">{e.ruc || e.docExtranjero?.numero}</p>
                 </button>
                 <button
                   type="button"

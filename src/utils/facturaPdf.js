@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
 import { HUAQUIAN, cargarImagen } from "./cotizacionPdf";
-import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion } from "./catalogosSunat";
+import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion, OPERACIONES_EXPORTACION, esNoDomiciliado } from "./catalogosSunat";
 
 // Formato tomado del libro FACTURA de "ERP NUEVO FORMATO DE FACTURA Y
 // COTIZACION.xlsx" (raíz del proyecto). Membrete, marca de agua, cuentas
@@ -96,6 +96,11 @@ export async function generarFacturaPdf({ factura, comprobante, empresa }) {
   // La dirección solo se imprime si la empresa de la BD es la misma a la que
   // se le emitió el comprobante.
   const mismaEmpresa = !c || !empresa?.ruc || empresa.ruc === c.receptor?.numDoc;
+  // Factura de exportación: cliente no domiciliado (catálogo 06: 0, B o 7), sin RUC.
+  const exportacion = c?.exportacion?.tipoOperacion
+    ? OPERACIONES_EXPORTACION.find((o) => o.valor === c.exportacion.tipoOperacion) || { valor: c.exportacion.tipoOperacion, label: "Exportación" }
+    : null;
+  const exterior = c ? esNoDomiciliado(c.receptor?.schemeID) && !!exportacion : !empresa?.ruc && !!empresa?.docExtranjero?.numero;
 
   // Va primero en cada página para quedar detrás del resto.
   const dibujarMarcaDeAgua = () => {
@@ -132,10 +137,14 @@ export async function generarFacturaPdf({ factura, comprobante, empresa }) {
   const filas = [
     [["Fecha de Emisión:", fechaEmision ? formatearFecha(fechaEmision) : ""], ["Forma de pago:", formaPago]],
     [["Señor(es):", c?.receptor?.nombre || empresa?.razonSocial], ["Orden de compra:", c?.numeroOrdenCompra || factura.numeroOrdenCompra]],
-    [["RUC:", c?.receptor?.numDoc || empresa?.ruc], ["Conformidad:", factura.conformidad]],
+    [[exterior ? "Doc. identidad:" : "RUC:", c?.receptor?.numDoc || empresa?.ruc || empresa?.docExtranjero?.numero], ["Conformidad:", factura.conformidad]],
     [["Moneda:", MONEDA[moneda] || moneda], ["Guía de remisión:", guia]],
     [["Dirección Fiscal:", mismaEmpresa ? empresa?.direccion : ""]],
     [["Observación:", c?.observaciones]],
+    ...(exportacion ? [
+      [["Operación:", `${exportacion.label} (${exportacion.valor})`]],
+      ...(c.exportacion.nota ? [[["Nota:", c.exportacion.nota]]] : []),
+    ] : []),
   ];
   doc.setFontSize(8);
   const yCaja = y;
@@ -206,6 +215,7 @@ export async function generarFacturaPdf({ factura, comprobante, empresa }) {
     ["O.P GRAVADAS", sumaBruto("10")],
     ["O.P GRATUITAS", 0],
     ["O.P EXONERADA", sumaBruto("20")],
+    ...(exportacion || factura.afectoIgv === false ? [["O.P EXPORTACIÓN", c ? sumaBruto("40") : subTotal]] : []),
     ["TOTAL DESCUENTO", descuento],
     ["SUB TOTAL", subTotal],
     ["IGV", igv],

@@ -14,13 +14,15 @@ const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-n
 
 // Descuento global sobre la suma de subtotales (no por ítem) — se aplica
 // antes del IGV, mismo criterio en DetalleCotizacion.jsx/Cotizaciones.jsx.
-function calcular(sub, descuentoPct = 0) {
+// `afectoIgv: false` = venta al exterior: sin IGV, el total es la base (solo formato estándar).
+function calcular(sub, descuentoPct = 0, afectoIgv = true) {
   const s = r2(Number(sub)) || 0;
   const pct = Math.min(100, Math.max(0, Number(descuentoPct) || 0));
   const descuento = r2(s * (pct / 100));
   const subtotalConDescuento = r2((s - descuento));
-  const igv = r2(subtotalConDescuento * 0.18);
+  const igv = afectoIgv ? r2(subtotalConDescuento * 0.18) : 0;
   return {
+    afectoIgv,
     subtotal: s,
     descuentoPorcentaje: pct,
     descuento,
@@ -31,7 +33,7 @@ function calcular(sub, descuentoPct = 0) {
 }
 
 const FORM_VACIO = {
-  empresa: "", tipo: "servicio", numeroCotizacion: "", atencion: "",
+  empresa: "", tipo: "servicio", afectoIgv: true, numeroCotizacion: "", atencion: "",
   fecha: fechaHoyLima(), fechaRecibida: "",
   // Estos van con su valor por defecto YA cargado en el estado (no solo
   // mostrado en el input) — antes el input mostraba "2 días hábiles"/etc.
@@ -121,7 +123,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
     const { name, value } = e.target;
     setForm(prev => ({
       ...prev,
-      [name]: value,
+      [name]: e.target.type === "checkbox" ? e.target.checked : value,
       ...(name === "empresa" ? { planta: "", personaContacto: "", jefeSupervisorSolicitante: "" } : {}),
       ...(name === "planta" ? {
         personaContacto: "",
@@ -158,7 +160,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
     ? calcularGloria(usarTotalesDeItems ? subtotalItems : form.subtotal, form.gastosGeneralesPorcentaje, form.utilidadPorcentaje)
     : esAlicorp
     ? calcularAlicorp(usarTotalesDeItems ? subtotalItems : form.subtotal, form.gastosGeneralesPorcentaje, form.utilidadPorcentaje)
-    : calcular(usarTotalesDeItems ? subtotalItems : form.subtotal, form.descuentoPorcentaje);
+    : calcular(usarTotalesDeItems ? subtotalItems : form.subtotal, form.descuentoPorcentaje, form.afectoIgv);
 
   const guardar = async () => {
     setIntentoGuardar(true);
@@ -192,6 +194,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
       descuentoPorcentaje: totalesMostrados.descuentoPorcentaje,
       gastosGeneralesPorcentaje: form.gastosGeneralesPorcentaje,
       utilidadPorcentaje: form.utilidadPorcentaje,
+      afectoIgv: totalesMostrados.afectoIgv !== false,
       igv: totalesMostrados.igv,
       total: totalesMostrados.total,
       numeroGuiaEmision: form.numeroGuiaEmision,
@@ -646,9 +649,15 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
                         </p>
                       )}
                     </div>
+                    <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+                      <input type="checkbox" name="afectoIgv" checked={form.afectoIgv} onChange={handleChange}
+                        className="rounded border-gray-300" />
+                      Afecto a IGV
+                      {!form.afectoIgv && <span className="text-xs text-amber-600">— venta al exterior, sin IGV</span>}
+                    </label>
                     <div className="grid grid-cols-2 gap-3 text-sm">
                       <div className="text-center">
-                        <p className="text-xs text-gray-400">IGV 18%</p>
+                        <p className="text-xs text-gray-400">{form.afectoIgv ? "IGV 18%" : "IGV (no afecto)"}</p>
                         <p className="font-semibold text-gray-700">{totalesMostrados.igv.toFixed(2)}</p>
                       </div>
                       <div className="text-center">
