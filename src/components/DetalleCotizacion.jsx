@@ -66,6 +66,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     gastosGeneralesPorcentaje: inicial.gastosGeneralesPorcentaje != null ? String(inicial.gastosGeneralesPorcentaje) : "5",
     utilidadPorcentaje: inicial.utilidadPorcentaje != null ? String(inicial.utilidadPorcentaje) : "10",
     textoBreveServicio: inicial.textoBreveServicio || "",
+    observacionesPdf: inicial.observacionesPdf || [],
     empresa: inicial.empresa?._id || "",
     tipo: inicial.tipo || "venta",
     moneda: inicial.moneda || "PEN",
@@ -498,6 +499,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     jefeSupervisorSolicitante: form.jefeSupervisorSolicitante,
     compradorResponsable: form.compradorResponsable,
     textoBreveServicio: form.textoBreveServicio,
+    observacionesPdf: form.observacionesPdf.map((o) => o.trim()).filter(Boolean),
     gastosGeneralesPorcentaje: form.gastosGeneralesPorcentaje,
     utilidadPorcentaje: form.utilidadPorcentaje,
     items: items.map(i => ({
@@ -568,6 +570,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
       jefeSupervisorSolicitante: form.jefeSupervisorSolicitante,
       compradorResponsable: form.compradorResponsable,
       textoBreveServicio: form.textoBreveServicio,
+    observacionesPdf: form.observacionesPdf.map((o) => o.trim()).filter(Boolean),
       gastosGeneralesPorcentaje: form.gastosGeneralesPorcentaje,
       utilidadPorcentaje: form.utilidadPorcentaje,
       items: items.map(i => {
@@ -1168,6 +1171,32 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
                     placeholder="—" className={INP} />
                 </div>
               </div>
+
+              {/* Observaciones del PDF: se imprimen después de las dos fijas (solo formato estándar). */}
+              {!esGloria && !esAlicorp && (
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4 mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-5 rounded-full bg-amber-500" />
+                  <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Observaciones del PDF</h2>
+                </div>
+                <p className="text-xs text-gray-400">
+                  Se imprimen en el cuadro de observaciones del PDF, a continuación de las dos que salen siempre.
+                </p>
+                {form.observacionesPdf.map((obs, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <span className="text-gray-400 pt-2">*</span>
+                    <textarea value={obs} rows={2} maxLength={300} placeholder="Escribe la observación…" className={INP}
+                      onChange={(e) => setForm((prev) => ({ ...prev, observacionesPdf: prev.observacionesPdf.map((o, k) => (k === i ? e.target.value : o)) }))} />
+                    <button type="button" title="Quitar observación"
+                      onClick={() => setForm((prev) => ({ ...prev, observacionesPdf: prev.observacionesPdf.filter((_, k) => k !== i) }))}
+                      className="text-gray-400 hover:text-red-500 px-2 py-2 disabled:opacity-40">✕</button>
+                  </div>
+                ))}
+                <button type="button" disabled={form.observacionesPdf.length >= 8}
+                  onClick={() => setForm((prev) => ({ ...prev, observacionesPdf: [...prev.observacionesPdf, ""] }))}
+                  className="text-sm text-sky-600 hover:text-sky-800 disabled:opacity-40">+ Agregar observación</button>
+              </div>
+              )}
 
               {/* Cálculos — precios, información sensible: oculto sin privilegio */}
               {puedeVerPrecios && (

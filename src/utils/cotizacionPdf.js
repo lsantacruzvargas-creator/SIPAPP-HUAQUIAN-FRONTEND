@@ -356,10 +356,16 @@ export const exportarCotizacionPdf = async (cotizacion) => {
   // tarjeta del Asesor Comercial a la derecha, abarcando ambas secciones —
   // layout de NUEVO FORMATO DE COTIZACION.xlsx (METODO DE PAGO fila 51,
   // CONDICIONES GENERALES fila 58, tarjeta de asesor merge L56:O61).
-  if (y + 95 > PAGE_H - 15) { doc.addPage(); dibujarMarcaDeAgua(); y = 15; }
-  const yBloqueInicio = y;
   const asesorW = 44, asesorX = PAGE_W - M - asesorW;
   const colPagoW = CONTENT_W - asesorW - 4 - 33;
+  // Observaciones propias de la cotización (card "Observaciones del PDF"): van después de las dos fijas.
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  const observacionesExtra = (cotizacion.observacionesPdf || []).map((o) => String(o || "").trim()).filter(Boolean)
+    .map((o) => doc.splitTextToSize(`* ${o}`, colPagoW - 4));
+  const altoObservacionesExtra = observacionesExtra.reduce((s, lineas) => s + lineas.length * 4.2, 0);
+  if (y + 95 + altoObservacionesExtra > PAGE_H - 15) { doc.addPage(); dibujarMarcaDeAgua(); y = 15; }
+  const yBloqueInicio = y;
 
   // METODO DE PAGO — cuenta + CCI del mismo banco en UNA sola línea (como
   // NUEVO FORMATO DE COTIZACION.xlsx filas 52-56: "CTA CTE BCP SOLES : ...
@@ -440,6 +446,16 @@ export const exportarCotizacionPdf = async (cotizacion) => {
     : "* El valor total de la oferta INCLUYE IGV", M + 2, y); y += 4.2;
   const repuestosLineas = doc.splitTextToSize(REPUESTOS_TEXTO, colPagoW - 4);
   doc.text(repuestosLineas, M + 2, y); y += repuestosLineas.length * 4.2;
+  if (observacionesExtra.length) {
+    // jsPDF separa las líneas de un mismo párrafo por su interlineado real (7 pt × 1.15), menor que
+    // los 4.2 mm entre puntos: cada punto avanza por lo que ocupa, para que todos queden a la misma
+    // distancia. El ajuste final deja el mismo margen inferior del recuadro que sin puntos extra.
+    const altoLinea = (7 * 1.15) / doc.internal.scaleFactor;
+    const altoPunto = (lineas) => (lineas.length - 1) * altoLinea + 4.2;
+    y += altoPunto(repuestosLineas) - repuestosLineas.length * 4.2;
+    observacionesExtra.forEach((lineas) => { doc.text(lineas, M + 2, y); y += altoPunto(lineas); });
+    y += 2 * (4.2 - altoLinea) + 2;
+  }
   y += 2;
   doc.setDrawColor(0);
   doc.rect(M, yCondBarra, colPagoW, (y - yCondInicio) + 2 + (yCondInicio - yCondBarra)- 8);
