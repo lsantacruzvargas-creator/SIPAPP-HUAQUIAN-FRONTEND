@@ -16,6 +16,7 @@ import {
   urlConPagina,
   recordarConsulta,
   consultaRecordada,
+  olvidarConsulta,
 } from "./manuales.js";
 
 test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
@@ -83,6 +84,9 @@ test("textoConCitas: [n, m] se vuelve dos marcas; sin citas, un solo texto", () 
 
 test("textoConCitas: respuesta o citas con forma inesperada no lanzan", () => {
   assert.deepEqual(textoConCitas(null, null), []);
+  assert.deepEqual(textoConCitas("Dato [1]", [null, undefined, { fuente: 1, pagina: 2 }]), [{ texto: "Dato " }, { fuente: 1, pagina: 2 }]);
+  assert.deepEqual(textoConCitas("Dato [01]", [{ fuente: 1, pagina: 2 }]), [{ texto: "Dato " }, { fuente: 1, pagina: 2 }]);
+  assert.deepEqual(textoConCitas("Ver [007]", [{ fuente: 1, pagina: 2 }]), [{ texto: "Ver [007]" }]);
   assert.deepEqual(textoConCitas("[1]", undefined), [{ texto: "[1]" }]);
 });
 
@@ -156,4 +160,6 @@ test("consulta recordada: solo del mismo usuario", () => {
   assert.equal(consultaRecordada("u1"), null);
   assert.deepEqual(consultaRecordada("u2"), { pregunta: "otra" });
   assert.equal(consultaRecordada(undefined), null);
+  olvidarConsulta();
+  assert.equal(consultaRecordada("u2"), null);
 });

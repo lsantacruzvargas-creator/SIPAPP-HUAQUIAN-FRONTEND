@@ -47,15 +47,15 @@ export function textoConCitas(respuesta, citas) {
     if (ultima && "texto" in ultima) ultima.texto += texto;
     else partes.push({ texto });
   };
-  const porFuente = new Map((Array.isArray(citas) ? citas : []).map((c) => [c.fuente, c]));
+  const porFuente = new Map((Array.isArray(citas) ? citas : []).filter(Boolean).map((c) => [c.fuente, c]));
   const texto = typeof respuesta === "string" ? respuesta : "";
   let desde = 0;
   for (const m of texto.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
     agregarTexto(texto.slice(desde, m.index));
-    for (const n of m[1].split(",").map((x) => Number(x.trim()))) {
-      const cita = porFuente.get(n);
+    for (const crudo of m[1].split(",").map((x) => x.trim())) {
+      const cita = porFuente.get(Number(crudo));
       if (cita) partes.push({ fuente: cita.fuente, pagina: cita.pagina });
-      else agregarTexto(`[${n}]`);
+      else agregarTexto(`[${crudo}]`);
     }
     desde = m.index + m[0].length;
   }
@@ -113,6 +113,10 @@ let recordada = null;
 
 export function recordarConsulta(usuarioId, datos) {
   recordada = { usuarioId, datos };
+}
+
+export function olvidarConsulta() {
+  recordada = null;
 }
 
 export function consultaRecordada(usuarioId) {

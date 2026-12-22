@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { fetchAuth, getToken } from "../utils/fetchAuth";
 import { debeConsultarEstado } from "../utils/asistente";
 import { liberarPdfs } from "../utils/pdfManuales";
+import { olvidarConsulta } from "../utils/manuales";
 
 const IaContext = createContext(null);
 
@@ -18,8 +19,11 @@ export function IaProvider({ children }) {
   useEffect(() => {
     const token = getToken();
     const accion = debeConsultarEstado({ tokenActual: token, tokenConsultado: tokenConsultado.current });
-    // Las Object URL de los manuales abiertos son de la sesión que las pidió.
-    if (accion === "limpiar" || (accion === "consultar" && tokenConsultado.current)) liberarPdfs();
+    // Las Object URL y la última consulta de manuales son de la sesión que las creó.
+    if (accion === "limpiar" || (accion === "consultar" && tokenConsultado.current)) {
+      liberarPdfs();
+      olvidarConsulta();
+    }
     if (accion === "limpiar") tokenConsultado.current = null;
     if (accion !== "consultar") return;
     tokenConsultado.current = token;
