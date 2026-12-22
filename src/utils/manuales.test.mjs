@@ -17,6 +17,10 @@ import {
   recordarConsulta,
   consultaRecordada,
   olvidarConsulta,
+  leerRespuesta,
+  fuenteDeCita,
+  respuestaPendiente,
+  inicioExtracto,
 } from "./manuales.js";
 
 test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
@@ -162,4 +166,61 @@ test("consulta recordada: solo del mismo usuario", () => {
   assert.equal(consultaRecordada(undefined), null);
   olvidarConsulta();
   assert.equal(consultaRecordada("u2"), null);
+});
+
+test("leerRespuesta: toma solo lo declarado y descarta citas con otra forma", () => {
+  const r = leerRespuesta({
+    respuesta: "F0021 es falla a tierra [1].",
+    citas: [
+      { fuente: 1, manualId: "m1", pagina: 214, fragmentoId: "f1", extra: 1 }, null, { fuente: "2", pagina: 3 },
+      { fuente: 0, pagina: 1 }, { fuente: 2, pagina: 2.5 }, { fuente: 3, manualId: "m2", pagina: 7, fragmentoId: 9 },
+    ],
+    sinBase: false, descartada: null, fuentesLeidas: 4, modelo: "x", ms: 10,
+  }, 5);
+  assert.deepEqual(r, {
+    texto: "F0021 es falla a tierra [1].",
+    citas: [{ fuente: 1, manualId: "m1", pagina: 214, fragmentoId: "f1" }, { fuente: 3, manualId: "m2", pagina: 7, fragmentoId: null }],
+    sinBase: false, fuentesLeidas: 4, enviadas: 5,
+  });
+});
+
+test("leerRespuesta: sinBase o texto vacío es «sin base»; sin fuentesLeidas cuenta todas", () => {
+  const descartada = leerRespuesta({ respuesta: "", citas: [], sinBase: true, descartada: "numero_ajeno", fuentesLeidas: 5 }, 5);
+  assert.equal(descartada.sinBase, true);
+  assert.equal("descartada" in descartada, false);
+  assert.equal(leerRespuesta({ respuesta: "  ", citas: [], sinBase: false }, 3).sinBase, true);
+  assert.equal(leerRespuesta({ respuesta: "ok [1]", citas: [] }, 3).fuentesLeidas, 3);
+  assert.deepEqual(leerRespuesta(null, 2), { texto: "", citas: [], sinBase: true, fuentesLeidas: 2, enviadas: 2 });
+});
+
+test("fuenteDeCita: por fragmentoId si viene; si no, la posición n; un número que no está, -1", () => {
+  const fuentes = [{ fragmentoId: "f1" }, { fragmentoId: "f2" }, { fragmentoId: "f3" }];
+  assert.equal(fuenteDeCita(fuentes, { fuente: 1, fragmentoId: "f3", pagina: 5 }), 2);
+  assert.equal(fuenteDeCita(fuentes, { fuente: 2, pagina: 5 }), 1);
+  assert.equal(fuenteDeCita(fuentes, { fuente: 2, fragmentoId: "otro", pagina: 5 }), 1);
+  assert.equal(fuenteDeCita(fuentes, { fuente: 7, pagina: 5 }), -1);
+  assert.equal(fuenteDeCita(fuentes, null), -1);
+  assert.equal(fuenteDeCita(null, { fuente: 1, pagina: 10 }), -1);
+});
+
+test("inicioExtracto: la línea anterior a la del primer código resaltado; 0 si está al principio o no hay", () => {
+  const texto = "uno\ndos\ntres\ncuatro F0021 x\ncinco";
+  assert.equal(inicioExtracto(texto, ["F0021"]), texto.indexOf("tres"));
+  assert.equal(inicioExtracto("uno\ndos F21\ntres", ["F21"]), 0);
+  assert.equal(inicioExtracto(texto, []), 0);
+  assert.equal(inicioExtracto(texto, ["NOESTA"]), 0);
+  assert.equal(inicioExtracto("", ["F21"]), 0);
+  // Igual que segmentosResaltados: sin distinguir mayúsculas y caracteres de regex literales.
+  assert.equal(inicioExtracto("a\nb\nc\nd f0021", ["F0021"]), "a\nb\n".length);
+  assert.equal(inicioExtracto("a\nb\nc\nd (x)", ["(x)"]), "a\nb\n".length);
+});
+
+test("respuestaPendiente: con la respuesta encendida, fuentes y sin respuesta ni error", () => {
+  const fuentes = [{ fragmentoId: "f1" }];
+  assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes, respuesta: null, errorRespuesta: "" }), true);
+  assert.equal(respuestaPendiente({ respuestaRedactada: false, fuentes, respuesta: null, errorRespuesta: "" }), false);
+  assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes: [], respuesta: null, errorRespuesta: "" }), false);
+  assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes, respuesta: { texto: "x" }, errorRespuesta: "" }), false);
+  assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes, respuesta: null, errorRespuesta: "ocupada" }), false);
+  assert.equal(respuestaPendiente(null), false);
 });

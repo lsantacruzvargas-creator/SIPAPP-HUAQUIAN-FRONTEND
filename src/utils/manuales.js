@@ -63,6 +63,49 @@ export function textoConCitas(respuesta, citas) {
   return partes;
 }
 
+// El fragmento recortado a 4 líneas empieza una línea antes del primer código resaltado, para que se vea sin "Ver todo".
+export function inicioExtracto(texto, resaltar) {
+  let posicion = 0;
+  for (const s of segmentosResaltados(texto, resaltar)) {
+    if (s.marcado) {
+      const linea = texto.lastIndexOf("\n", posicion - 1) + 1;
+      return linea === 0 ? 0 : texto.lastIndexOf("\n", linea - 2) + 1;
+    }
+    posicion += s.texto.length;
+  }
+  return 0;
+}
+
+const esCita = (c) => Boolean(c) && Number.isInteger(c.fuente) && c.fuente >= 1 && Number.isInteger(c.pagina);
+
+// `descartada` (el motivo técnico) no sale de aquí: la pantalla solo dice que no encontró la respuesta.
+export function leerRespuesta(datos, enviadas) {
+  const texto = typeof datos?.respuesta === "string" ? datos.respuesta : "";
+  return {
+    texto,
+    citas: (Array.isArray(datos?.citas) ? datos.citas : [])
+      .filter(esCita)
+      .map(({ fuente, manualId, pagina, fragmentoId }) => ({
+        fuente, manualId, pagina, fragmentoId: typeof fragmentoId === "string" ? fragmentoId : null,
+      })),
+    sinBase: datos?.sinBase === true || !texto.trim(),
+    fuentesLeidas: Number.isInteger(datos?.fuentesLeidas) ? datos.fuentesLeidas : enviadas,
+    enviadas,
+  };
+}
+
+// `cita.fuente` es la posición (desde 1) en los `fragmentoIds` enviados, que son las fuentes en pantalla en su
+// orden; `fragmentoId`, si viene, manda. -1: la cita no apunta a ninguna fuente y se muestra como texto.
+export function fuenteDeCita(fuentes, cita) {
+  if (!Array.isArray(fuentes) || !cita) return -1;
+  const porId = cita.fragmentoId ? fuentes.findIndex((f) => f?.fragmentoId === cita.fragmentoId) : -1;
+  if (porId >= 0) return porId;
+  return cita.fuente >= 1 && cita.fuente <= fuentes.length ? cita.fuente - 1 : -1;
+}
+
+export const respuestaPendiente = (datos) =>
+  Boolean(datos?.respuestaRedactada && datos.fuentes?.length && !datos.respuesta && !datos.errorRespuesta);
+
 export const hayEnProceso = (manuales) =>
   (Array.isArray(manuales) ? manuales : []).some((m) => m.estado === "procesando" || Boolean(m.progreso));
 
