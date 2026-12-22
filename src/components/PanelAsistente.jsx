@@ -5,7 +5,7 @@ import { useIa } from "../context/IaContext.jsx";
 import { fetchAuth, mensajeError, getToken, getUsuario } from "../utils/fetchAuth.js";
 import { fechaHoyLima } from "../utils/fecha.js";
 import {
-  puedeUsarAsistente, RUTAS_MODULO, destinoDeEnlace, formatoCelda, filasParaExcel,
+  asistenteVisible, rutaDeModulo, destinoDeEnlace, formatoCelda, filasParaExcel,
   contextoExportacion, nombreArchivoExcel,
 } from "../utils/asistente.js";
 
@@ -72,25 +72,27 @@ function TablaBloque({ bloque, onAbrir }) {
             const destino = destinoDeEnlace(fila.enlace);
             const abrir = destino ? () => onAbrir(destino) : undefined;
             return (
+              // El clic en toda la fila es para el ratón; el teclado y los lectores usan el botón de la primera celda.
               <tr key={i}
                 onClick={abrir}
-                onKeyDown={destino ? (e) => { if (e.key === "Enter") { e.preventDefault(); abrir(); } } : undefined}
-                tabIndex={destino ? 0 : undefined}
-                title={destino ? "Abrir documento" : undefined}
                 // border-gray-100 y no divide-gray-100: solo el primero se re-tiñe en los temas oscuro y sepia.
-                className={`border-b border-gray-100 last:border-b-0 ${destino ? `group cursor-pointer hover:bg-gray-50 ${FOCO} focus-visible:ring-inset` : ""}`}>
+                className={`border-b border-gray-100 last:border-b-0 ${destino ? "group cursor-pointer hover:bg-gray-50" : ""}`}>
                 {bloque.columnas.map((c, j) => {
                   const valor = fila[c.clave];
                   const numero = typeof valor === "number";
                   return (
                     <td key={c.clave}
                       className={`px-3 py-2 whitespace-nowrap ${numero ? "text-right tabular-nums" : ""} ${
-                        j === 0 ? (destino ? "font-medium text-blue-600" : "font-medium text-gray-800") : "text-gray-600"
+                        j === 0 ? "font-medium text-gray-800" : "text-gray-600"
                       }`}>
-                      <span className={j === 0 && destino ? "inline-flex items-center gap-1 group-hover:underline" : ""}>
-                        {textoCelda(valor)}
-                        {j === 0 && destino && <Icono d={D_FLECHA} className="w-3 h-3" strokeWidth={2.5} />}
-                      </span>
+                      {j === 0 && destino ? (
+                        <button type="button" aria-label={`Abrir ${textoCelda(valor)}`}
+                          onClick={(e) => { e.stopPropagation(); abrir(); }}
+                          className={`enlace-asistente inline-flex items-center gap-1 rounded font-medium text-blue-600 group-hover:underline ${FOCO}`}>
+                          {textoCelda(valor)}
+                          <Icono d={D_FLECHA} className="w-3 h-3" strokeWidth={2.5} />
+                        </button>
+                      ) : textoCelda(valor)}
                     </td>
                   );
                 })}
@@ -105,19 +107,27 @@ function TablaBloque({ bloque, onAbrir }) {
 
 function Bloque({ mensaje, bloque, indice, onAbrir, onExportar }) {
   const exportable = contextoExportacion(mensaje, bloque) !== null && bloque.total > 0;
-  const faltan = bloque.total > bloque.filas.length;
+  // En un bloque agrupado las filas son grupos (p. ej. OT por estado): `total` cuenta documentos, no filas.
+  const faltan = !bloque.agrupado && bloque.total > bloque.filas.length;
   const boton = `inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed ${FOCO}`;
   return (
     <section className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm" aria-label={bloque.titulo}>
       <header className="px-3 py-2 flex items-baseline justify-between gap-2">
         <h4 className="text-sm font-semibold text-gray-800">{bloque.titulo}</h4>
         <span className="text-[11px] text-gray-500 whitespace-nowrap">
-          Mostrando {bloque.filas.length} de {bloque.total}
+          {bloque.agrupado
+            ? `${textoCelda(bloque.total)} en total`
+            : `Mostrando ${textoCelda(bloque.filas.length)} de ${textoCelda(bloque.total)}`}
         </span>
       </header>
       {bloque.filas.length > 0
         ? <TablaBloque bloque={bloque} onAbrir={onAbrir} />
         : <p className="px-3 pb-3 text-xs text-gray-500">No hay filas que mostrar.</p>}
+      {bloque.truncado && (
+        <p className="px-3 py-2 border-t border-gray-100 text-xs text-gray-500">
+          Se muestran las primeras {textoCelda(bloque.filas.length)} de {textoCelda(bloque.total)}.
+        </p>
+      )}
       {exportable && (
         <div className="px-3 py-2 border-t border-gray-100 flex flex-wrap items-center gap-2">
           {faltan && (
@@ -131,8 +141,13 @@ function Bloque({ mensaje, bloque, indice, onAbrir, onExportar }) {
             <Icono d={D_DESCARGA} className="w-3.5 h-3.5" strokeWidth={2} />
             {bloque.ocupado === "excel" ? "Preparando…" : "Excel"}
           </button>
-          {bloque.error && <span className="text-xs text-red-600" role="alert">{bloque.error}</span>}
         </div>
+      )}
+      {bloque.aviso && (
+        <p role="alert" className="mx-3 mb-3 flex gap-1.5 items-start rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs px-2.5 py-1.5">
+          <Icono d={D_AVISO} className="w-3.5 h-3.5 mt-px shrink-0" />
+          <span><span className="sr-only">Aviso: </span>{bloque.aviso}</span>
+        </p>
       )}
     </section>
   );
@@ -188,6 +203,16 @@ export default function PanelAsistente() {
   if (estado.sesion !== sesion) setEstado(estadoInicial(sesion));
 
   const { abierto, mensajes, texto, enviando, sugerencias } = estado;
+  const usuario = getUsuario();
+  const visible = asistenteVisible(disponible, usuario?.rol) && pathname !== "/login";
+  const panelVisible = visible && abierto;
+
+  // Atributo en <html> para que index.css aparte los avisos globales del panel sin acoplar componentes.
+  useEffect(() => {
+    if (!panelVisible) return;
+    document.documentElement.setAttribute("data-asistente-abierto", "");
+    return () => document.documentElement.removeAttribute("data-asistente-abierto");
+  }, [panelVisible]);
 
   useEffect(() => {
     if (abierto) campoRef.current?.focus();
@@ -202,8 +227,7 @@ export default function PanelAsistente() {
     if (ultimo) listaRef.current.scrollTop = ultimo.offsetTop - 16;
   }, [mensajes.length, enviando, abierto]);
 
-  const usuario = getUsuario();
-  if (!disponible || pathname === "/login" || !puedeUsarAsistente(usuario?.rol)) return null;
+  if (!visible) return null;
 
   // Toda respuesta tardía se descarta si la sesión cambió mientras esperaba.
   const actualizar = (cambio) => setEstado((e) => (e.sesion === sesion ? cambio(e) : e));
@@ -263,7 +287,7 @@ export default function PanelAsistente() {
       });
       if (!res.ok) return avisar(await mensajeError(res, "No pude responder esa pregunta. Intenta de nuevo."));
       const r = await res.json();
-      const ruta = r.intencion === "navegar" ? RUTAS_MODULO[r.navegar?.modulo] : null;
+      const ruta = r.intencion === "navegar" ? rutaDeModulo(r.navegar?.modulo) : null;
       const idRespuesta = nuevoId();
       actualizar((e) => ({
         ...e,
@@ -272,7 +296,7 @@ export default function PanelAsistente() {
         sugerencias: Array.isArray(r.sugerencias) ? r.sugerencias : e.sugerencias,
         mensajes: [...e.mensajes, {
           id: idRespuesta, autor: "asistente", texto: r.texto, intencion: r.intencion, contexto: r.contexto,
-          bloques: (r.bloques || []).map((b) => ({ ...b, ocupado: null, error: null })),
+          bloques: (r.bloques || []).map((b) => ({ ...b, ocupado: null, aviso: null })),
         }],
       }));
       if (ruta && getToken() === sesion) irA(ruta);
@@ -290,24 +314,31 @@ export default function PanelAsistente() {
 
   const exportar = async (mensaje, indice, accion) => {
     const bloque = mensaje.bloques[indice];
-    cambiarBloque(mensaje.id, indice, { ocupado: accion, error: null });
+    cambiarBloque(mensaje.id, indice, { ocupado: accion, aviso: null });
     try {
       const res = await fetchAuth("/ia/asistente/exportar", {
         method: "POST",
         body: JSON.stringify({ contexto: contextoExportacion(mensaje, bloque) }),
       });
       if (!res.ok) {
-        return cambiarBloque(mensaje.id, indice, { ocupado: null, error: await mensajeError(res, "No pude traer la lista completa.") });
+        return cambiarBloque(mensaje.id, indice, { ocupado: null, aviso: await mensajeError(res, "No pude traer la lista completa.") });
       }
       const datos = await res.json();
       if (accion === "ver") {
-        cambiarBloque(mensaje.id, indice, { ocupado: null, columnas: datos.columnas, filas: datos.filas, total: datos.filas.length });
+        cambiarBloque(mensaje.id, indice, {
+          ocupado: null, columnas: datos.columnas, filas: datos.filas, total: datos.total, truncado: datos.truncado === true,
+        });
       } else {
         descargarExcel(bloque.reporte, datos);
-        cambiarBloque(mensaje.id, indice, { ocupado: null });
+        cambiarBloque(mensaje.id, indice, {
+          ocupado: null,
+          aviso: datos.truncado
+            ? `El Excel lleva las primeras ${textoCelda(datos.filas.length)} de ${textoCelda(datos.total)} filas.`
+            : null,
+        });
       }
     } catch {
-      cambiarBloque(mensaje.id, indice, { ocupado: null, error: SIN_CONEXION });
+      cambiarBloque(mensaje.id, indice, { ocupado: null, aviso: SIN_CONEXION });
     }
   };
 
@@ -321,7 +352,7 @@ export default function PanelAsistente() {
   if (!abierto) {
     return (
       <button ref={botonRef} type="button" onClick={abrir}
-        className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-full bg-blue-600 text-white text-sm font-medium shadow-lg hover:bg-blue-700 transition-colors ${FOCO}`}>
+        className={`fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-full bg-blue-600 text-white text-sm font-medium shadow-lg hover:bg-blue-700 transition-colors ${FOCO}`}>
         <Icono d={D_CHISPAS} className="w-5 h-5" />
         Asistente
       </button>
@@ -330,12 +361,12 @@ export default function PanelAsistente() {
 
   const nombre = usuario?.nombre?.split(" ")[0];
 
-  // z-[110]: por encima de los avisos globales (z-[100], arriba a la derecha), que si no tapan la cabecera
-  // y el botón de cerrar; por debajo de las confirmaciones (z-[200]).
+  // z-[45]: sobre el contenido y el sidebar (z-40), bajo los detalles a pantalla completa (z-50) y el panel
+  // de notificaciones (z-[90]). Los avisos globales (z-[100]) se apartan con data-asistente-abierto.
   return (
     <aside aria-label="Asistente"
       onKeyDown={(e) => { if (e.key === "Escape") cerrar(true); }}
-      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[440px] z-[110] flex flex-col bg-white sm:border-l border-gray-200 shadow-2xl">
+      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[440px] z-[45] flex flex-col bg-white sm:border-l border-gray-200 shadow-2xl">
       <header className="shrink-0 h-14 px-4 flex items-center gap-2.5 border-b border-gray-200">
         <AvatarAsistente />
         <div className="flex-1 min-w-0">

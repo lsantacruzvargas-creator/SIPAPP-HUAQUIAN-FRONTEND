@@ -73,7 +73,9 @@ export const fetchAuth = async (endpoint, options = {}) => {
   }
   // Avisa al Navbar que hubo un guardado exitoso para que refresque la
   // campana de notificaciones al instante, sin esperar el polling de 60s.
-  if (res.ok && METODOS_ESCRITURA.includes(options.method)) {
+  // Los POST de /ia/ son consultas al asistente, no guardados: sin esto cada pregunta recargaría
+  // notificaciones y alertas (los únicos que escuchan el evento: Sidebar y AlertaGlobal).
+  if (res.ok && METODOS_ESCRITURA.includes(options.method) && !endpoint.startsWith("/ia/")) {
     window.dispatchEvent(new Event("app:cambio-guardado"));
   }
   return res;

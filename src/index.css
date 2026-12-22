@@ -218,6 +218,20 @@ input[type="number"] {
   background-color: var(--bg-page);
 }
 
+/* Con el panel del asistente abierto (escritorio), los avisos de AlertaGlobal se corren a su izquierda
+   para no tapar su cabecera; 440px = ancho del panel (sm:w-[440px] en PanelAsistente.jsx). En móvil el
+   panel ocupa toda la pantalla y los avisos quedan encima: se pueden cerrar. */
+@media (min-width: 640px) {
+  :root[data-asistente-abierto] .avisos-globales {
+    right: calc(440px + 1rem);
+  }
+}
+/* Enlaces de las tablas del asistente: el azul de acento (blue-600) no llega a AA sobre la superficie
+   oscura; se aclara solo aquí, sin tocar los acentos del resto de la app. */
+[data-theme="oscuro"] .enlace-asistente {
+  color: #93c5fd;
+}
+
 @layer components {
   .btn-primary {
     @apply bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed;

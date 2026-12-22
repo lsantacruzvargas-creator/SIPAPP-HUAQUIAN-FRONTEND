@@ -10,6 +10,8 @@ import {
   debeConsultarEstado,
   contextoExportacion,
   nombreArchivoExcel,
+  rutaDeModulo,
+  asistenteVisible,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -117,4 +119,26 @@ test("contextoExportacion: la cadena de un documento y las demás intenciones no
 
 test("nombreArchivoExcel: asistente-{reporte}-{aaaammdd}.xlsx", () => {
   assert.equal(nombreArchivoExcel("guias_sin_factura", "2026-12-21"), "asistente-guias_sin_factura-20261221.xlsx");
+});
+
+test("contextoExportacion: un reporte sin contexto devuelve null, no undefined", () => {
+  assert.equal(contextoExportacion({ intencion: "reporte" }, { reporte: "guias_sin_factura" }), null);
+  assert.equal(contextoExportacion({ intencion: "reporte", contexto: null }, { reporte: "guias_sin_factura" }), null);
+});
+
+test("rutaDeModulo: solo los módulos propios, nunca claves heredadas", () => {
+  assert.equal(rutaDeModulo("guias"), "/facturacion-electronica/guias");
+  assert.equal(rutaDeModulo("ot"), "/ordenes-trabajo");
+  assert.equal(rutaDeModulo("constructor"), null);
+  assert.equal(rutaDeModulo("toString"), null);
+  assert.equal(rutaDeModulo("facturas"), null);
+  assert.equal(rutaDeModulo(undefined), null);
+});
+
+test("asistenteVisible: IA disponible y rol con acceso", () => {
+  assert.equal(asistenteVisible(true, "admin"), true);
+  assert.equal(asistenteVisible(true, "almacenero"), true);
+  assert.equal(asistenteVisible(false, "admin"), false);
+  assert.equal(asistenteVisible(true, "tecnico"), false);
+  assert.equal(asistenteVisible(true, undefined), false);
 });

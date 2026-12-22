@@ -58,7 +58,7 @@ export default function AlertaGlobal() {
   if (visibles.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] w-full max-w-sm pointer-events-none">
+    <div className="avisos-globales fixed top-4 right-4 z-[100] w-full max-w-sm pointer-events-none">
       {/* Apiladas una sobre otra: la más reciente (llegan ordenadas por fecha desc.) queda encima y
           las de abajo asoman unos píxeles; al cerrarla aparece la siguiente. */}
       {visibles.map((a, i) => (

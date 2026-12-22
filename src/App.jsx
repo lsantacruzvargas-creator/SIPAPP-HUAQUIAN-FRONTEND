@@ -7,7 +7,7 @@ import { SidebarProvider, useSidebar } from "./context/SidebarContext.jsx";
 import { IaProvider, useIa } from "./context/IaContext.jsx";
 import PanelAsistente from "./components/PanelAsistente";
 import { getUsuario } from "./utils/fetchAuth";
-import { puedeUsarAsistente } from "./utils/asistente";
+import { asistenteVisible } from "./utils/asistente";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Empresas from "./pages/Empresas";
@@ -35,7 +35,7 @@ import NotFound from "./pages/NotFound";
 function AppShell({ children }) {
   const { colapsado } = useSidebar();
   // Espacio al pie para que el botón flotante del asistente no tape lo último de la página.
-  const conAsistente = useIa().disponible && puedeUsarAsistente(getUsuario()?.rol);
+  const conAsistente = asistenteVisible(useIa().disponible, getUsuario()?.rol);
   return (
     <>
       <Sidebar />

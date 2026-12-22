@@ -8,6 +8,8 @@ export const ROLES_ASISTENTE = [
 
 export const puedeUsarAsistente = (rol) => ROLES_ASISTENTE.includes(rol);
 
+export const asistenteVisible = (disponible, rol) => disponible === true && puedeUsarAsistente(rol);
+
 export const RUTAS_MODULO = {
   ot: "/ordenes-trabajo",
   guias: "/facturacion-electronica/guias",
@@ -15,9 +17,13 @@ export const RUTAS_MODULO = {
   cotizaciones: "/cotizaciones",
 };
 
+// `modulo` viene del backend: Object.hasOwn evita que "constructor" o "toString" den una ruta.
+export const rutaDeModulo = (modulo) => (Object.hasOwn(RUTAS_MODULO, modulo) ? RUTAS_MODULO[modulo] : null);
+
 export function destinoDeEnlace(enlace) {
-  if (!enlace?.id || !Object.hasOwn(RUTAS_MODULO, enlace.modulo)) return null;
-  return { ruta: RUTAS_MODULO[enlace.modulo], state: { abrirDocumento: enlace.id } };
+  const ruta = rutaDeModulo(enlace?.modulo);
+  if (!enlace?.id || !ruta) return null;
+  return { ruta, state: { abrirDocumento: enlace.id } };
 }
 
 // Solo ISO completa: un código o texto libre no debe interpretarse como fecha.
@@ -52,7 +58,7 @@ export function filasParaExcel(columnas, filas) {
 export function contextoExportacion(mensaje, bloque) {
   if (!bloque?.reporte || bloque.reporte === "documento") return null;
   if (mensaje.intencion === "resumen") return { intencion: "reporte", reporte: bloque.reporte };
-  if (mensaje.intencion === "reporte") return mensaje.contexto;
+  if (mensaje.intencion === "reporte") return mensaje.contexto ?? null;
   return null;
 }
 
