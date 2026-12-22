@@ -6,7 +6,8 @@ import { fetchAuth, mensajeError, getToken, getUsuario } from "../utils/fetchAut
 import { fechaHoyLima } from "../utils/fecha.js";
 import {
   asistenteVisible, rutaDeModulo, destinoDeEnlace, columnaDeEnlace, formatoCelda, filasParaExcel,
-  contextoExportacion, nombreArchivoExcel, contextoSinFiltro, chipsQuitables,
+  contextoExportacion, nombreArchivoExcel, contextoSinFiltro, chipsQuitables, chipsVisibles, opcionesEmpresaDe,
+  contextoConEmpresa,
 } from "../utils/asistente.js";
 
 const MAX_CARACTERES = 500;
@@ -160,11 +161,12 @@ const textoChip = (chip) => (chip.etiqueta ? `${chip.etiqueta}: ${chip.valor}` :
 
 // La línea "Consulté" (diseño §6.6): la entidad o el reporte y cada filtro aplicado; ✕ quita el filtro.
 function Consulte({ aplicado, quitar, ocupado }) {
-  const quitables = new Set(quitar ? chipsQuitables(aplicado) : []);
+  const chips = chipsVisibles(aplicado);
+  const quitables = new Set(quitar ? chipsQuitables(chips) : []);
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs">
       <span className="text-gray-500">Consulté:</span>
-      {aplicado.map((chip, i) => (
+      {chips.map((chip, i) => (
         <span key={i}
           className={`inline-flex items-center gap-0.5 max-w-full min-w-0 rounded-full border border-gray-200 bg-white text-gray-700 py-0.5 ${
             quitables.has(chip) ? "pl-2 pr-0.5" : "px-2"
@@ -180,12 +182,14 @@ function Consulte({ aplicado, quitar, ocupado }) {
           )}
         </span>
       ))}
-      {aplicado.length === 1 && <span className="text-gray-500">(sin filtros)</span>}
+      {chips.length === 1 && <span className="text-gray-500">(sin filtros)</span>}
     </div>
   );
 }
 
-function Mensaje({ mensaje, onAbrir, onExportar, onQuitar, onElegir, ocupado }) {
+const BOTON_OPCION = `px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-medium shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCO}`;
+
+function Mensaje({ mensaje, onAbrir, onExportar, onQuitar, onElegir, onElegirEmpresa, ocupado }) {
   if (mensaje.autor === "usuario") {
     return (
       <div className="flex justify-end">
@@ -207,7 +211,7 @@ function Mensaje({ mensaje, onAbrir, onExportar, onQuitar, onElegir, ocupado }) 
     );
   }
   // Por defecto vacíos: los mensajes que ya estaban en pantalla antes de una recarga en caliente no los traen.
-  const { avisos = [], opciones = [] } = mensaje;
+  const { avisos = [], opciones = [], opcionesEmpresa = [] } = mensaje;
   return (
     <div className="flex gap-2">
       <AvatarAsistente />
@@ -224,16 +228,24 @@ function Mensaje({ mensaje, onAbrir, onExportar, onQuitar, onElegir, ocupado }) 
         {opciones.length > 0 && (
           <div className="flex flex-wrap gap-1.5" aria-label="Opciones">
             {opciones.map((s) => (
-              <button key={s} type="button" disabled={ocupado} onClick={() => onElegir(s)}
-                className={`px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-medium shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCO}`}>
+              <button key={s} type="button" disabled={ocupado} onClick={() => onElegir(s)} className={BOTON_OPCION}>
                 {s}
+              </button>
+            ))}
+          </div>
+        )}
+        {opcionesEmpresa.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Empresas">
+            {opcionesEmpresa.map((razonSocial) => (
+              <button key={razonSocial} type="button" disabled={ocupado} onClick={() => onElegirEmpresa(mensaje, razonSocial)} className={BOTON_OPCION}>
+                {razonSocial}
               </button>
             ))}
           </div>
         )}
         {mensaje.bloques.map((b, i) => (
           <div key={i} className="space-y-1.5">
-            {Array.isArray(b.aplicado) && b.aplicado.length > 0 && (
+            {chipsVisibles(b.aplicado).length > 0 && (
               <Consulte aplicado={b.aplicado} ocupado={ocupado}
                 quitar={mensaje.quitable ? (campo) => onQuitar(mensaje, campo) : null} />
             )}
@@ -352,42 +364,47 @@ export default function PanelAsistente() {
     const ruta = r.intencion === "navegar" ? rutaDeModulo(r.navegar?.modulo) : null;
     const lista = Array.isArray(r.sugerencias) ? r.sugerencias.filter((s) => typeof s === "string") : null;
     const aclaracion = r.aclaracion === true;
+    const empresas = opcionesEmpresaDe(r);
     const idRespuesta = nuevoId();
     actualizar((e) => ({
       ...e,
       enviando: false,
       contexto: r.contexto ?? null,
-      // En una aclaración las opciones van dentro del mensaje: repetirlas abajo sería ruido.
-      sugerencias: aclaracion ? [] : (lista ?? e.sugerencias),
+      // En una aclaración, o al elegir empresa, las opciones van dentro del mensaje: repetirlas abajo sería ruido (y
+      // las sugerencias de empresa pasarían por el modelo).
+      sugerencias: aclaracion || empresas.length ? [] : (lista ?? e.sugerencias),
       mensajes: [...e.mensajes, {
         id: idRespuesta, autor: "asistente", texto: r.texto, intencion: r.intencion, contexto: r.contexto, aclaracion,
         quitable: !aclaracion && Boolean(r.contexto) && (r.intencion === "consulta" || r.intencion === "reporte"),
         avisos: Array.isArray(r.avisos) ? r.avisos.filter((a) => typeof a === "string") : [],
         opciones: aclaracion ? (lista ?? []) : [],
+        opcionesEmpresa: empresas,
         bloques: (r.bloques || []).map((b) => ({ ...b, ocupado: null, aviso: null })),
       }],
     }));
     if (ruta && getToken() === sesion) irA(ruta);
   };
 
-  // Quitar un filtro re-ejecuta el contexto sin él, sin pasar por el modelo; la respuesta es un mensaje nuevo.
-  const quitarFiltro = async (mensaje, campo) => {
+  // Quitar un filtro o elegir una empresa re-ejecuta un contexto sin pasar por el modelo; la respuesta es un
+  // mensaje nuevo.
+  const reejecutar = async (contexto, textoError) => {
     if (enviando) return;
     actualizar((e) => ({ ...e, enviando: true }));
     const avisar = (textoAviso) => actualizar((e) => ({
       ...e, enviando: false, mensajes: [...e.mensajes, { id: nuevoId(), autor: "aviso", texto: textoAviso }],
     }));
     try {
-      const res = await fetchAuth("/ia/asistente/consulta", {
-        method: "POST",
-        body: JSON.stringify({ contexto: contextoSinFiltro(mensaje.contexto, campo) }),
-      });
-      if (!res.ok) return avisar(await mensajeError(res, "No pude quitar ese filtro. Intenta de nuevo."));
+      const res = await fetchAuth("/ia/asistente/consulta", { method: "POST", body: JSON.stringify({ contexto }) });
+      if (!res.ok) return avisar(await mensajeError(res, textoError));
       recibir(await res.json());
     } catch {
       avisar(SIN_CONEXION);
     }
   };
+  const quitarFiltro = (mensaje, campo) =>
+    reejecutar(contextoSinFiltro(mensaje.contexto, campo), "No pude quitar ese filtro. Intenta de nuevo.");
+  const elegirEmpresa = (mensaje, razonSocial) =>
+    reejecutar(contextoConEmpresa(mensaje.contexto, razonSocial), "No pude consultar esa empresa. Intenta de nuevo.");
 
   const cambiarBloque = (idMensaje, indice, cambio) => actualizar((e) => ({
     ...e,
@@ -479,7 +496,7 @@ export default function PanelAsistente() {
         </div>
         {mensajes.map((m) => (
           <Mensaje key={m.id} mensaje={m} onAbrir={(d) => irA(d.ruta, d.state)} onExportar={exportar}
-            onQuitar={quitarFiltro} onElegir={(s) => enviar(s, false)} ocupado={enviando} />
+            onQuitar={quitarFiltro} onElegir={(s) => enviar(s, false)} onElegirEmpresa={elegirEmpresa} ocupado={enviando} />
         ))}
         {enviando && (
           <div className="flex gap-2 items-center">

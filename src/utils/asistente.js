@@ -78,6 +78,21 @@ export function contextoSinFiltro(contexto, campo) {
 export const chipsQuitables = (aplicado) =>
   (Array.isArray(aplicado) ? aplicado : []).filter((chip) => chip?.quitable === true && typeof chip.campo === "string");
 
+// Lo que llega en `aplicado` se dibuja como texto: un elemento nulo o sin valor rompería la línea "Consulté".
+export const chipsVisibles = (aplicado) =>
+  (Array.isArray(aplicado) ? aplicado : []).filter((chip) => chip !== null && typeof chip === "object" && chip.valor != null);
+
+// Empresa ambigua: cada opción es una razón social. Las respuestas anteriores no traen la lista.
+export const opcionesEmpresaDe = (r) =>
+  (Array.isArray(r?.opcionesEmpresa) ? r.opcionesEmpresa.filter((s) => typeof s === "string" && s.trim()) : []);
+
+// Elegir una empresa es re-ejecutar el mismo contexto con su razón social exacta, sin pasar por el modelo: los demás
+// filtros y la fecha se conservan.
+export function contextoConEmpresa(contexto, razonSocial) {
+  if (!contexto || typeof razonSocial !== "string" || !razonSocial.trim()) return null;
+  return { ...contexto, empresa: razonSocial };
+}
+
 export const nombreArchivoExcel = (reporte, hoy) => `asistente-${reporte}-${hoy.replaceAll("-", "")}.xlsx`;
 
 // El provider vive sobre las rutas y no se remonta: compara el token de la sesión con el último consultado.

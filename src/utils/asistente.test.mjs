@@ -15,6 +15,9 @@ import {
   columnaDeEnlace,
   contextoSinFiltro,
   chipsQuitables,
+  chipsVisibles,
+  opcionesEmpresaDe,
+  contextoConEmpresa,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -245,4 +248,30 @@ test("chipsQuitables: solo los quitables con un campo de texto", () => {
   assert.deepEqual(chipsQuitables([]), []);
   assert.deepEqual(chipsQuitables(undefined), []);
   assert.deepEqual(chipsQuitables(null), []);
+});
+
+test("chipsVisibles: un chip nulo, sin valor o que no es objeto no se dibuja", () => {
+  const entidad = { campo: "entidad", etiqueta: null, valor: "OT", quitable: false };
+  const estado = { campo: "estado", etiqueta: "estado", valor: "pendiente", quitable: true };
+  assert.deepEqual(chipsVisibles([entidad, null, undefined, "x", { campo: "fecha" }, estado]), [entidad, estado]);
+  assert.deepEqual(chipsVisibles(null), []);
+  assert.deepEqual(chipsVisibles({ 0: entidad }), []);
+});
+
+test("opcionesEmpresaDe: solo textos no vacíos; una respuesta sin opcionesEmpresa (vieja) no trae ninguna", () => {
+  assert.deepEqual(opcionesEmpresaDe({ opcionesEmpresa: ["Empresa X S.A.C.", "", null, 3, "Empresa Y"] }), ["Empresa X S.A.C.", "Empresa Y"]);
+  assert.deepEqual(opcionesEmpresaDe({ sugerencias: ["OT de Empresa X"] }), []);
+  assert.deepEqual(opcionesEmpresaDe({ opcionesEmpresa: "Empresa X" }), []);
+  assert.deepEqual(opcionesEmpresaDe(null), []);
+});
+
+test("contextoConEmpresa: el mismo contexto con la razón social elegida, sin mutar el original", () => {
+  const contexto = { intencion: "consulta", entidad: "ot", servicio: "garantía", fecha: "noviembre", empresa: null };
+  const elegido = contextoConEmpresa(contexto, "Empresa X S.A.C.");
+  assert.deepEqual(elegido, { ...contexto, empresa: "Empresa X S.A.C." });
+  assert.equal(contexto.empresa, null);
+  const reporte = { intencion: "reporte", reporte: "guias_sin_factura", empresa: null, fecha: "noviembre" };
+  assert.deepEqual(contextoConEmpresa(reporte, "Empresa Y"), { ...reporte, empresa: "Empresa Y" });
+  assert.equal(contextoConEmpresa(null, "Empresa X"), null);
+  assert.equal(contextoConEmpresa(contexto, "  "), null);
 });
