@@ -5,7 +5,7 @@ import { useIa } from "../context/IaContext.jsx";
 import { fetchAuth, mensajeError, getToken, getUsuario } from "../utils/fetchAuth.js";
 import { fechaHoyLima } from "../utils/fecha.js";
 import {
-  asistenteVisible, rutaDeModulo, destinoDeEnlace, formatoCelda, filasParaExcel,
+  asistenteVisible, rutaDeModulo, destinoDeEnlace, columnaDeEnlace, formatoCelda, filasParaExcel,
   contextoExportacion, nombreArchivoExcel,
 } from "../utils/asistente.js";
 
@@ -69,10 +69,11 @@ function TablaBloque({ bloque, onAbrir }) {
         </thead>
         <tbody>
           {bloque.filas.map((fila, i) => {
+            const enlaceEn = columnaDeEnlace(bloque.columnas);
             const destino = destinoDeEnlace(fila.enlace);
             const abrir = destino ? () => onAbrir(destino) : undefined;
             return (
-              // El clic en toda la fila es para el ratón; el teclado y los lectores usan el botón de la primera celda.
+              // El clic en toda la fila es para el ratón; el teclado y los lectores usan el botón de la celda del código.
               <tr key={i}
                 onClick={abrir}
                 // border-gray-100 y no divide-gray-100: solo el primero se re-tiñe en los temas oscuro y sepia.
@@ -85,7 +86,7 @@ function TablaBloque({ bloque, onAbrir }) {
                       className={`px-3 py-2 whitespace-nowrap ${numero ? "text-right tabular-nums" : ""} ${
                         j === 0 ? "font-medium text-gray-800" : "text-gray-600"
                       }`}>
-                      {j === 0 && destino ? (
+                      {j === enlaceEn && destino ? (
                         <button type="button" aria-label={`Abrir ${textoCelda(valor)}`}
                           onClick={(e) => { e.stopPropagation(); abrir(); }}
                           className={`enlace-asistente inline-flex items-center gap-1 rounded font-medium text-blue-600 group-hover:underline ${FOCO}`}>

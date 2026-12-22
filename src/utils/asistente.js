@@ -69,3 +69,9 @@ export function debeConsultarEstado({ tokenActual, tokenConsultado }) {
   if (!tokenActual) return tokenConsultado ? "limpiar" : "nada";
   return tokenActual === tokenConsultado ? "nada" : "consultar";
 }
+
+// El enlace va sobre lo que identifica al documento (en la cadena, "OT ›" en la primera columna no lo
+// hace); si el bloque no tiene columna de código, en la primera.
+export function columnaDeEnlace(columnas) {
+  return Math.max(0, columnas.findIndex((c) => c.clave === "codigo"));
+}

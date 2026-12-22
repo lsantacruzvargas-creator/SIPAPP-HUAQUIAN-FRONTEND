@@ -12,6 +12,7 @@ import {
   nombreArchivoExcel,
   rutaDeModulo,
   asistenteVisible,
+  columnaDeEnlace,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -141,4 +142,12 @@ test("asistenteVisible: IA disponible y rol con acceso", () => {
   assert.equal(asistenteVisible(false, "admin"), false);
   assert.equal(asistenteVisible(true, "tecnico"), false);
   assert.equal(asistenteVisible(true, undefined), false);
+});
+
+test("columnaDeEnlace: el enlace va sobre el código del documento; si el bloque no lo tiene, en la primera columna", () => {
+  const cadena = [{ clave: "eslabon" }, { clave: "codigo" }, { clave: "estado" }, { clave: "fecha" }];
+  assert.equal(columnaDeEnlace(cadena), 1);
+  assert.equal(columnaDeEnlace([{ clave: "codigo" }, { clave: "titulo" }]), 0);
+  assert.equal(columnaDeEnlace([{ clave: "numero" }, { clave: "fechaEmision" }, { clave: "ots" }]), 0);
+  assert.equal(columnaDeEnlace([]), 0);
 });
