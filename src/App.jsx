@@ -4,7 +4,10 @@ import Sidebar from "./components/Sidebar";
 import AlertaGlobal from "./components/AlertaGlobal";
 import AlertaDiscoLleno from "./components/AlertaDiscoLleno";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext.jsx";
-import { IaProvider } from "./context/IaContext.jsx";
+import { IaProvider, useIa } from "./context/IaContext.jsx";
+import PanelAsistente from "./components/PanelAsistente";
+import { getUsuario } from "./utils/fetchAuth";
+import { puedeUsarAsistente } from "./utils/asistente";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Empresas from "./pages/Empresas";
@@ -31,12 +34,14 @@ import NotFound from "./pages/NotFound";
 
 function AppShell({ children }) {
   const { colapsado } = useSidebar();
+  // Espacio al pie para que el botón flotante del asistente no tape lo último de la página.
+  const conAsistente = useIa().disponible && puedeUsarAsistente(getUsuario()?.rol);
   return (
     <>
       <Sidebar />
       <AlertaGlobal />
       <AlertaDiscoLleno />
-      <main className={`min-h-screen transition-[margin] duration-200 ${colapsado ? "md:ml-[72px]" : "md:ml-60"}`}>
+      <main className={`min-h-screen transition-[margin] duration-200 ${colapsado ? "md:ml-[72px]" : "md:ml-60"} ${conAsistente ? "pb-20" : ""}`}>
         {children}
       </main>
     </>
@@ -257,6 +262,8 @@ export default function App() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    {/* Fuera de las rutas: cada ruta remonta su Layout y el panel perdería la conversación. */}
+    <PanelAsistente />
     </IaProvider>
   );
 }

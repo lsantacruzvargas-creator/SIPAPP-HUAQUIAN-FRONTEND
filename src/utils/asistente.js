@@ -48,6 +48,16 @@ export function filasParaExcel(columnas, filas) {
   ];
 }
 
+// La cadena de un documento no es un reporte del catálogo: el backend no sabe exportarla.
+export function contextoExportacion(mensaje, bloque) {
+  if (!bloque?.reporte || bloque.reporte === "documento") return null;
+  if (mensaje.intencion === "resumen") return { intencion: "reporte", reporte: bloque.reporte };
+  if (mensaje.intencion === "reporte") return mensaje.contexto;
+  return null;
+}
+
+export const nombreArchivoExcel = (reporte, hoy) => `asistente-${reporte}-${hoy.replaceAll("-", "")}.xlsx`;
+
 // El provider vive sobre las rutas y no se remonta: compara el token de la sesión con el último consultado.
 export function debeConsultarEstado({ tokenActual, tokenConsultado }) {
   if (!tokenActual) return tokenConsultado ? "limpiar" : "nada";

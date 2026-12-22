@@ -8,6 +8,8 @@ import {
   formatoCelda,
   filasParaExcel,
   debeConsultarEstado,
+  contextoExportacion,
+  nombreArchivoExcel,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -92,4 +94,27 @@ test("debeConsultarEstado: decide según el token actual y el último consultado
   assert.equal(debeConsultarEstado({ tokenActual: null, tokenConsultado: "a" }), "limpiar");
   assert.equal(debeConsultarEstado({ tokenActual: "", tokenConsultado: "a" }), "limpiar");
   assert.equal(debeConsultarEstado({ tokenActual: null, tokenConsultado: null }), "nada");
+});
+
+test("contextoExportacion: reporte reenvía su contexto; resumen arma uno por bloque", () => {
+  const contexto = { intencion: "reporte", reporte: "guias_sin_factura", fecha: "noviembre" };
+  assert.deepEqual(
+    contextoExportacion({ intencion: "reporte", contexto }, { reporte: "guias_sin_factura" }),
+    contexto,
+  );
+  assert.deepEqual(
+    contextoExportacion({ intencion: "resumen", contexto: { intencion: "resumen" } }, { reporte: "ot_atrasadas" }),
+    { intencion: "reporte", reporte: "ot_atrasadas" },
+  );
+});
+
+test("contextoExportacion: la cadena de un documento y las demás intenciones no se exportan", () => {
+  assert.equal(contextoExportacion({ intencion: "documento", contexto: {} }, { reporte: "documento" }), null);
+  assert.equal(contextoExportacion({ intencion: "resumen", contexto: {} }, { reporte: "documento" }), null);
+  assert.equal(contextoExportacion({ intencion: "navegar", contexto: {} }, { reporte: "x" }), null);
+  assert.equal(contextoExportacion({ intencion: "reporte", contexto: {} }, {}), null);
+});
+
+test("nombreArchivoExcel: asistente-{reporte}-{aaaammdd}.xlsx", () => {
+  assert.equal(nombreArchivoExcel("guias_sin_factura", "2026-12-21"), "asistente-guias_sin_factura-20261221.xlsx");
 });
