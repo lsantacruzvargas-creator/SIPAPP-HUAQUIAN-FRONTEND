@@ -15,6 +15,7 @@ export const RUTAS_MODULO = {
   guias: "/facturacion-electronica/guias",
   oc: "/ordenes-compra",
   cotizaciones: "/cotizaciones",
+  cpe: "/facturacion-electronica",
 };
 
 // `modulo` viene del backend: Object.hasOwn evita que "constructor" o "toString" den una ruta.
@@ -57,10 +58,25 @@ export function filasParaExcel(columnas, filas) {
 // La cadena de un documento no es un reporte del catálogo: el backend no sabe exportarla.
 export function contextoExportacion(mensaje, bloque) {
   if (!bloque?.reporte || bloque.reporte === "documento") return null;
+  if (mensaje.aclaracion) return null;
   if (mensaje.intencion === "resumen") return { intencion: "reporte", reporte: bloque.reporte };
-  if (mensaje.intencion === "reporte") return mensaje.contexto ?? null;
+  if (mensaje.intencion === "reporte" || mensaje.intencion === "consulta") return mensaje.contexto ?? null;
   return null;
 }
+
+// Quitar un filtro (✕ de un chip) es reenviar el contexto sin él; entidad, reporte e intención no se quitan.
+export function contextoSinFiltro(contexto, campo) {
+  if (!contexto) return null;
+  const campos = campo === "fecha" ? ["fecha", "fechaDesde", "fechaHasta"] : [campo];
+  const copia = { ...contexto };
+  for (const c of campos) {
+    if (c !== "entidad" && c !== "reporte" && c !== "intencion" && Object.hasOwn(copia, c)) copia[c] = null;
+  }
+  return copia;
+}
+
+export const chipsQuitables = (aplicado) =>
+  (Array.isArray(aplicado) ? aplicado : []).filter((chip) => chip?.quitable === true && typeof chip.campo === "string");
 
 export const nombreArchivoExcel = (reporte, hoy) => `asistente-${reporte}-${hoy.replaceAll("-", "")}.xlsx`;
 

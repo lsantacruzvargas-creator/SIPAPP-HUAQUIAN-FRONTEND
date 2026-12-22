@@ -13,6 +13,8 @@ import {
   rutaDeModulo,
   asistenteVisible,
   columnaDeEnlace,
+  contextoSinFiltro,
+  chipsQuitables,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -150,4 +152,97 @@ test("columnaDeEnlace: el enlace va sobre el código del documento; si el bloque
   assert.equal(columnaDeEnlace([{ clave: "codigo" }, { clave: "titulo" }]), 0);
   assert.equal(columnaDeEnlace([{ clave: "numero" }, { clave: "fechaEmision" }, { clave: "ots" }]), 0);
   assert.equal(columnaDeEnlace([]), 0);
+});
+
+test("destinoDeEnlace: los comprobantes abren la lista de CPE con el documento", () => {
+  assert.equal(RUTAS_MODULO.cpe, "/facturacion-electronica");
+  assert.deepEqual(destinoDeEnlace({ modulo: "cpe", id: "x" }), {
+    ruta: "/facturacion-electronica",
+    state: { abrirDocumento: "x" },
+  });
+  assert.equal(rutaDeModulo("cpe"), "/facturacion-electronica");
+});
+
+const contextoConsulta = () => ({
+  intencion: "consulta",
+  entidad: "ot",
+  estado: "no facturado",
+  tipo: null,
+  informes: null,
+  servicio: "garantía",
+  empresa: "Empresa X",
+  fecha: "noviembre",
+  fechaDesde: "2026-11-01",
+  fechaHasta: "2026-11-30",
+  agruparPor: "mes",
+});
+
+test("contextoExportacion: una consulta reenvía su contexto; una aclaración no exporta", () => {
+  const contexto = contextoConsulta();
+  assert.deepEqual(
+    contextoExportacion({ intencion: "consulta", contexto }, { reporte: "consulta" }),
+    contexto,
+  );
+  assert.equal(contextoExportacion({ intencion: "consulta", contexto }, undefined), null);
+  assert.equal(
+    contextoExportacion({ intencion: "consulta", aclaracion: true, contexto }, { reporte: "consulta" }),
+    null,
+  );
+  assert.equal(contextoExportacion({ intencion: "consulta" }, { reporte: "consulta" }), null);
+});
+
+test("contextoSinFiltro: copia con ese filtro en null, sin mutar el original", () => {
+  const original = contextoConsulta();
+  const copia = JSON.parse(JSON.stringify(original));
+  const r = contextoSinFiltro(original, "servicio");
+  assert.deepEqual(r, { ...copia, servicio: null });
+  assert.deepEqual(original, copia);
+  assert.notEqual(r, original);
+  assert.deepEqual(Object.keys(r), Object.keys(copia));
+  assert.equal(contextoSinFiltro(original, "empresa").empresa, null);
+  assert.equal(contextoSinFiltro(original, "agruparPor").agruparPor, null);
+});
+
+test("contextoSinFiltro: «fecha» limpia fecha, fechaDesde y fechaHasta", () => {
+  const r = contextoSinFiltro(contextoConsulta(), "fecha");
+  assert.equal(r.fecha, null);
+  assert.equal(r.fechaDesde, null);
+  assert.equal(r.fechaHasta, null);
+  assert.equal(r.empresa, "Empresa X");
+  const reporte = { intencion: "reporte", reporte: "guias_sin_factura", empresa: "Empresa X", fecha: "noviembre", fechaDesde: "a", fechaHasta: "b" };
+  assert.deepEqual(contextoSinFiltro(reporte, "fecha"), { ...reporte, fecha: null, fechaDesde: null, fechaHasta: null });
+});
+
+test("contextoSinFiltro: entidad, reporte, intención o un campo ajeno devuelven una copia igual", () => {
+  const consulta = contextoConsulta();
+  for (const campo of ["entidad", "reporte", "intencion", "inventado", "constructor", "__proto__", undefined, null]) {
+    const r = contextoSinFiltro(consulta, campo);
+    assert.deepEqual(r, consulta, String(campo));
+    assert.notEqual(r, consulta, String(campo));
+  }
+  const reporte = { intencion: "reporte", reporte: "ot_por_estado", estado: "pendiente" };
+  assert.deepEqual(contextoSinFiltro(reporte, "reporte"), reporte);
+  assert.deepEqual(contextoSinFiltro(reporte, "estado"), { ...reporte, estado: null });
+});
+
+test("contextoSinFiltro: sin contexto devuelve null", () => {
+  assert.equal(contextoSinFiltro(null, "estado"), null);
+  assert.equal(contextoSinFiltro(undefined, "estado"), null);
+});
+
+test("chipsQuitables: solo los quitables con un campo de texto", () => {
+  const aplicado = [
+    { campo: "reporte", etiqueta: null, valor: "Guías sin factura", quitable: false },
+    { campo: "estado", etiqueta: "estado", valor: "pendiente", quitable: true },
+    { campo: "empresa", etiqueta: "empresa", valor: "Empresa X", quitable: true },
+    { campo: null, etiqueta: "x", valor: "y", quitable: true },
+    { etiqueta: "x", valor: "y", quitable: true },
+    { campo: 3, etiqueta: "x", valor: "y", quitable: true },
+    { campo: "fecha", etiqueta: "emisión", valor: "noviembre", quitable: "true" },
+    { campo: "tipo", etiqueta: "tipo", valor: "factura" },
+  ];
+  assert.deepEqual(chipsQuitables(aplicado), [aplicado[1], aplicado[2]]);
+  assert.deepEqual(chipsQuitables([]), []);
+  assert.deepEqual(chipsQuitables(undefined), []);
+  assert.deepEqual(chipsQuitables(null), []);
 });
