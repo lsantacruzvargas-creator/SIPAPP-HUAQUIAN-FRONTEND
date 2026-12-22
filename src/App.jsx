@@ -4,6 +4,7 @@ import Sidebar from "./components/Sidebar";
 import AlertaGlobal from "./components/AlertaGlobal";
 import AlertaDiscoLleno from "./components/AlertaDiscoLleno";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext.jsx";
+import { IaProvider } from "./context/IaContext.jsx";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Empresas from "./pages/Empresas";
@@ -45,7 +46,9 @@ function AppShell({ children }) {
 function Layout({ children }) {
   return (
     <SidebarProvider>
-      <AppShell>{children}</AppShell>
+      <IaProvider>
+        <AppShell>{children}</AppShell>
+      </IaProvider>
     </SidebarProvider>
   );
 }
