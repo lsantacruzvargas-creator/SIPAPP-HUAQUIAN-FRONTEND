@@ -6,7 +6,7 @@ import { fetchAuth, mensajeError, getToken, getUsuario } from "../utils/fetchAut
 import { fechaHoyLima } from "../utils/fecha.js";
 import {
   asistenteVisible, rutaDeModulo, destinoDeEnlace, columnaDeEnlace, formatoCelda, filasParaExcel,
-  contextoExportacion, nombreArchivoExcel,
+  contextoExportacion, nombreArchivoExcel, contextoSinFiltro, chipsQuitables,
 } from "../utils/asistente.js";
 
 const MAX_CARACTERES = 500;
@@ -34,6 +34,7 @@ const D_NUEVA = "M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16
 const D_AVISO = "M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z";
 const D_DESCARGA = "M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3";
 const D_FLECHA = "M8.25 4.5l7.5 7.5-7.5 7.5";
+const D_INFO = "M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z";
 
 const textoCelda = (valor) =>
   typeof valor === "number" ? valor.toLocaleString("es-PE", { maximumFractionDigits: 2 }) : formatoCelda(valor);
@@ -109,7 +110,8 @@ function TablaBloque({ bloque, onAbrir }) {
 function Bloque({ mensaje, bloque, indice, onAbrir, onExportar }) {
   const exportable = contextoExportacion(mensaje, bloque) !== null && bloque.total > 0;
   // En un bloque agrupado las filas son grupos (p. ej. OT por estado): `total` cuenta documentos, no filas.
-  const faltan = !bloque.agrupado && bloque.total > bloque.filas.length;
+  // Tras un "Ver todas" truncado, repetirlo traería las mismas filas.
+  const faltan = !bloque.agrupado && !bloque.truncado && bloque.total > bloque.filas.length;
   const boton = `inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed ${FOCO}`;
   return (
     <section className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm" aria-label={bloque.titulo}>
@@ -154,7 +156,36 @@ function Bloque({ mensaje, bloque, indice, onAbrir, onExportar }) {
   );
 }
 
-function Mensaje({ mensaje, onAbrir, onExportar }) {
+const textoChip = (chip) => (chip.etiqueta ? `${chip.etiqueta}: ${chip.valor}` : String(chip.valor));
+
+// La línea "Consulté" (diseño §6.6): la entidad o el reporte y cada filtro aplicado; ✕ quita el filtro.
+function Consulte({ aplicado, quitar, ocupado }) {
+  const quitables = new Set(quitar ? chipsQuitables(aplicado) : []);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs">
+      <span className="text-gray-500">Consulté:</span>
+      {aplicado.map((chip, i) => (
+        <span key={i}
+          className={`inline-flex items-center gap-0.5 max-w-full min-w-0 rounded-full border border-gray-200 bg-white text-gray-700 py-0.5 ${
+            quitables.has(chip) ? "pl-2 pr-0.5" : "px-2"
+          }`}>
+          <span className="min-w-0 break-words">{textoChip(chip)}</span>
+          {quitables.has(chip) && (
+            // Sin clase gris propia: el tema re-tiñe los grises con !important y taparía el blanco del hover.
+            <button type="button" disabled={ocupado} onClick={() => quitar(chip.campo)}
+              aria-label={`Quitar ${textoChip(chip)}`} title="Quitar este filtro"
+              className={`shrink-0 p-0.5 rounded-full enabled:hover:bg-blue-600 enabled:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed ${FOCO}`}>
+              <Icono d={D_CERRAR} className="w-3 h-3" strokeWidth={2.5} />
+            </button>
+          )}
+        </span>
+      ))}
+      {aplicado.length === 1 && <span className="text-gray-500">(sin filtros)</span>}
+    </div>
+  );
+}
+
+function Mensaje({ mensaje, onAbrir, onExportar, onQuitar, onElegir, ocupado }) {
   if (mensaje.autor === "usuario") {
     return (
       <div className="flex justify-end">
@@ -175,6 +206,8 @@ function Mensaje({ mensaje, onAbrir, onExportar }) {
       </div>
     );
   }
+  // Por defecto vacíos: los mensajes que ya estaban en pantalla antes de una recarga en caliente no los traen.
+  const { avisos = [], opciones = [] } = mensaje;
   return (
     <div className="flex gap-2">
       <AvatarAsistente />
@@ -182,8 +215,30 @@ function Mensaje({ mensaje, onAbrir, onExportar }) {
         <p className="bg-white border border-gray-200 text-gray-800 text-sm rounded-2xl rounded-tl-md px-3.5 py-2 whitespace-pre-wrap break-words shadow-sm">
           <span className="sr-only">Asistente: </span>{mensaje.texto}
         </p>
+        {avisos.map((a, i) => (
+          <p key={i} className="px-1 flex gap-1.5 items-start text-xs text-gray-600">
+            <Icono d={D_INFO} className="w-3.5 h-3.5 mt-px shrink-0" />
+            <span>{a}</span>
+          </p>
+        ))}
+        {opciones.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Opciones">
+            {opciones.map((s) => (
+              <button key={s} type="button" disabled={ocupado} onClick={() => onElegir(s)}
+                className={`px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-medium shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCO}`}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         {mensaje.bloques.map((b, i) => (
-          <Bloque key={i} mensaje={mensaje} bloque={b} indice={i} onAbrir={onAbrir} onExportar={onExportar} />
+          <div key={i} className="space-y-1.5">
+            {Array.isArray(b.aplicado) && b.aplicado.length > 0 && (
+              <Consulte aplicado={b.aplicado} ocupado={ocupado}
+                quitar={mensaje.quitable ? (campo) => onQuitar(mensaje, campo) : null} />
+            )}
+            <Bloque mensaje={mensaje} bloque={b} indice={i} onAbrir={onAbrir} onExportar={onExportar} />
+          </div>
         ))}
       </div>
     </div>
@@ -287,20 +342,48 @@ export default function PanelAsistente() {
         body: JSON.stringify(contexto ? { mensaje, contexto } : { mensaje }),
       });
       if (!res.ok) return avisar(await mensajeError(res, "No pude responder esa pregunta. Intenta de nuevo."));
-      const r = await res.json();
-      const ruta = r.intencion === "navegar" ? rutaDeModulo(r.navegar?.modulo) : null;
-      const idRespuesta = nuevoId();
-      actualizar((e) => ({
-        ...e,
-        enviando: false,
-        contexto: r.contexto ?? null,
-        sugerencias: Array.isArray(r.sugerencias) ? r.sugerencias : e.sugerencias,
-        mensajes: [...e.mensajes, {
-          id: idRespuesta, autor: "asistente", texto: r.texto, intencion: r.intencion, contexto: r.contexto,
-          bloques: (r.bloques || []).map((b) => ({ ...b, ocupado: null, aviso: null })),
-        }],
-      }));
-      if (ruta && getToken() === sesion) irA(ruta);
+      recibir(await res.json());
+    } catch {
+      avisar(SIN_CONEXION);
+    }
+  };
+
+  const recibir = (r) => {
+    const ruta = r.intencion === "navegar" ? rutaDeModulo(r.navegar?.modulo) : null;
+    const lista = Array.isArray(r.sugerencias) ? r.sugerencias.filter((s) => typeof s === "string") : null;
+    const aclaracion = r.aclaracion === true;
+    const idRespuesta = nuevoId();
+    actualizar((e) => ({
+      ...e,
+      enviando: false,
+      contexto: r.contexto ?? null,
+      // En una aclaración las opciones van dentro del mensaje: repetirlas abajo sería ruido.
+      sugerencias: aclaracion ? [] : (lista ?? e.sugerencias),
+      mensajes: [...e.mensajes, {
+        id: idRespuesta, autor: "asistente", texto: r.texto, intencion: r.intencion, contexto: r.contexto, aclaracion,
+        quitable: !aclaracion && Boolean(r.contexto) && (r.intencion === "consulta" || r.intencion === "reporte"),
+        avisos: Array.isArray(r.avisos) ? r.avisos.filter((a) => typeof a === "string") : [],
+        opciones: aclaracion ? (lista ?? []) : [],
+        bloques: (r.bloques || []).map((b) => ({ ...b, ocupado: null, aviso: null })),
+      }],
+    }));
+    if (ruta && getToken() === sesion) irA(ruta);
+  };
+
+  // Quitar un filtro re-ejecuta el contexto sin él, sin pasar por el modelo; la respuesta es un mensaje nuevo.
+  const quitarFiltro = async (mensaje, campo) => {
+    if (enviando) return;
+    actualizar((e) => ({ ...e, enviando: true }));
+    const avisar = (textoAviso) => actualizar((e) => ({
+      ...e, enviando: false, mensajes: [...e.mensajes, { id: nuevoId(), autor: "aviso", texto: textoAviso }],
+    }));
+    try {
+      const res = await fetchAuth("/ia/asistente/consulta", {
+        method: "POST",
+        body: JSON.stringify({ contexto: contextoSinFiltro(mensaje.contexto, campo) }),
+      });
+      if (!res.ok) return avisar(await mensajeError(res, "No pude quitar ese filtro. Intenta de nuevo."));
+      recibir(await res.json());
     } catch {
       avisar(SIN_CONEXION);
     }
@@ -395,7 +478,8 @@ export default function PanelAsistente() {
           </p>
         </div>
         {mensajes.map((m) => (
-          <Mensaje key={m.id} mensaje={m} onAbrir={(d) => irA(d.ruta, d.state)} onExportar={exportar} />
+          <Mensaje key={m.id} mensaje={m} onAbrir={(d) => irA(d.ruta, d.state)} onExportar={exportar}
+            onQuitar={quitarFiltro} onElegir={(s) => enviar(s, false)} ocupado={enviando} />
         ))}
         {enviando && (
           <div className="flex gap-2 items-center">
