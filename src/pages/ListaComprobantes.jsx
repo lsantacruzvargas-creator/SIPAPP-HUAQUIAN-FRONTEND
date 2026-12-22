@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha } from "../utils/fecha";
+import { useAbrirDocumento } from "../utils/useAbrirDocumento";
 import TablaScroll from "../components/TablaScroll";
 import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 import {
@@ -179,6 +180,7 @@ export default function ListaComprobantes() {
   const [paginacion, setPaginacion] = useState({ total: 0, pages: 1 });
   const [seleccionado, setSeleccionado] = useState(null);
   const [cargando, setCargando] = useState(false);
+  const [cargado, setCargado] = useState(false);
   const [errorDescarga, setErrorDescarga] = useState("");
   const [consultando, setConsultando] = useState(false);
   const [adjuntando, setAdjuntando] = useState(false);
@@ -197,7 +199,14 @@ export default function ListaComprobantes() {
     setCargando(false);
   };
 
-  useEffect(() => { cargar(); }, [filtrosAplicados, pagina]);
+  useEffect(() => { cargar().then(() => setCargado(true)); }, [filtrosAplicados, pagina]);
+
+  // La lista pagina en el servidor: el comprobante enlazado puede no estar en la página cargada.
+  useAbrirDocumento(cargado, async (id) => {
+    const comprobante = comprobantes.find((c) => c._id === id)
+      ?? await fetchAuth(`/cpe/${id}`).then((r) => r.json()).then((d) => (d.ok ? d.data : null)).catch(() => null);
+    if (comprobante) setSeleccionado(comprobante);
+  });
 
   const handleFiltro = (e) => setFiltros({ ...filtros, [e.target.name]: e.target.value });
 
