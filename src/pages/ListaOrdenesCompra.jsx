@@ -12,6 +12,7 @@ import TablaScroll from "../components/TablaScroll";
 import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 import Paginacion from "../components/Paginacion";
 import { usePaginacion } from "../utils/usePaginacion";
+import { useAbrirDocumento } from "../utils/useAbrirDocumento";
 import * as XLSX from "xlsx";
 import { r2 } from "../utils/redondeo";
 
@@ -514,6 +515,7 @@ export default function ListaOrdenesCompra() {
   const puedeFacturarRol = ["admin", "facturacion", "jefatura"].includes(rol);
   const navigate = useNavigate();
   const [ordenes, setOrdenes]       = useState([]);
+  const [cargado, setCargado]       = useState(false);
   const [otGroupMap, setOtGroupMap] = useState({});
   const [otsCot, setOtsCot]         = useState({});
   const [subsOT, setSubsOT]         = useState({});
@@ -585,7 +587,7 @@ export default function ListaOrdenesCompra() {
       }
     });
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { cargar().then(() => setCargado(true)); }, []);
 
   // Una OC sin partidas (legado) no trae el detalle de su factura en estadoFacturacion: el detalle
   // la recibe aparte, buscada entre las facturas cuyo número ya figura en numerosFactura.
@@ -600,6 +602,11 @@ export default function ListaOrdenesCompra() {
     }) || null;
     setDetalle({ orden: o, extra });
   };
+
+  useAbrirDocumento(cargado, (id) => {
+    const orden = ordenes.find((o) => o._id === id);
+    if (orden) abrirOrden(orden);
+  });
 
   const puedeFacturarOC = (o) => puedeFacturarRol && !o.anulado && !bloqueadoPorPago(o, rol);
 
@@ -904,6 +911,7 @@ export default function ListaOrdenesCompra() {
 
       {detalle && (
         <DetalleDocumento
+          key={detalle.orden._id}
           tipo="oc"
           data={detalle.orden}
           extra={detalle.extra}

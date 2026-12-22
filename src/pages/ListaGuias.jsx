@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuth } from "../utils/fetchAuth";
 import { formatearFecha } from "../utils/fecha";
+import { useAbrirDocumento } from "../utils/useAbrirDocumento";
 import TablaScroll from "../components/TablaScroll";
 import ModalDetalleGuia from "../components/ModalDetalleGuia";
 import {
@@ -22,6 +23,7 @@ export default function ListaGuias() {
   const [paginacion, setPaginacion] = useState({ total: 0, pages: 1 });
   const [seleccionada, setSeleccionada] = useState(null);
   const [cargando, setCargando] = useState(false);
+  const [cargado, setCargado] = useState(false);
 
   const cargar = async () => {
     setCargando(true);
@@ -35,7 +37,14 @@ export default function ListaGuias() {
     setCargando(false);
   };
 
-  useEffect(() => { cargar(); }, [filtrosAplicados, pagina]);
+  useEffect(() => { cargar().then(() => setCargado(true)); }, [filtrosAplicados, pagina]);
+
+  // La lista pagina en el servidor: la guía enlazada puede no estar en la página cargada.
+  useAbrirDocumento(cargado, async (id) => {
+    const guia = guias.find((g) => g._id === id)
+      ?? await fetchAuth(`/guias/${id}`).then((r) => r.json()).then((d) => (d.ok ? d.data : null)).catch(() => null);
+    if (guia) setSeleccionada(guia);
+  });
 
   const handleFiltro = (e) => setFiltros({ ...filtros, [e.target.name]: e.target.value });
 

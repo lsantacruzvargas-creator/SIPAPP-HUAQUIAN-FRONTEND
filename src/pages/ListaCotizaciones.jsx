@@ -12,6 +12,7 @@ import TablaScroll from "../components/TablaScroll";
 import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 import Paginacion from "../components/Paginacion";
 import { usePaginacion } from "../utils/usePaginacion";
+import { useAbrirDocumento } from "../utils/useAbrirDocumento";
 import * as XLSX from "xlsx";
 import { r2 } from "../utils/redondeo";
 
@@ -247,6 +248,7 @@ export default function ListaCotizaciones() {
   const location = useLocation();
   const navigate = useNavigate();
   const [cotizaciones, setCotizaciones] = useState([]);
+  const [cargado, setCargado] = useState(false);
   const [filtros, setFiltros] = useState({
     ...FILTROS_VACIO,
     oc: location.state?.filtroOC || "",
@@ -344,7 +346,7 @@ export default function ListaCotizaciones() {
       ));
     });
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { cargar().then(() => setCargado(true)); }, []);
 
   // Las OT creadas sin cotización (flujo directo) se muestran como filas propias,
   // marcadas con `_esOT`, para que también aparezcan en esta vista.
@@ -496,6 +498,12 @@ export default function ListaCotizaciones() {
 
   const seleccionarFila = (c) =>
     setSeleccionada(c._esOT ? { tipo: "ot", data: c._ot } : { tipo: "cotizacion", data: c });
+
+  // El asistente enlaza solo cotizaciones; las filas `_esOT` llevan el id de una OT.
+  useAbrirDocumento(cargado, (id) => {
+    const cotizacion = cotizaciones.find((c) => c._id === id);
+    if (cotizacion) seleccionarFila(cotizacion);
+  });
 
   const SELECT =
     "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400";
@@ -802,6 +810,7 @@ export default function ListaCotizaciones() {
 
     {seleccionada && (
       <DetalleDocumento
+        key={seleccionada.data._id}
         tipo={seleccionada.tipo}
         data={seleccionada.data}
         onClose={() => { setSeleccionada(null); cargar(); }}

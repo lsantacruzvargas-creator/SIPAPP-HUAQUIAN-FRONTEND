@@ -9,6 +9,7 @@ import TablaScroll from "../components/TablaScroll";
 import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 import Paginacion from "../components/Paginacion";
 import { usePaginacion } from "../utils/usePaginacion";
+import { useAbrirDocumento } from "../utils/useAbrirDocumento";
 import { DotChip, badgeOT, dotOT, badgeInformes, dotInformes, badgeGeneral, dotGeneral, ESTADOS_SERVICIO } from "../components/detalleShared";
 import * as XLSX from "xlsx";
 
@@ -262,6 +263,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
 
 export default function ListaOrdenesTrabajo() {
   const [ordenes, setOrdenes] = useState([]);
+  const [cargado, setCargado] = useState(false);
   const [facturaPorNumDoc, setFacturaPorNumDoc] = useState(new Map());
   const [ocPorNumDoc, setOcPorNumDoc] = useState(new Map());
   const [filtros, setFiltros] = useState(FILTROS_VACIO);
@@ -299,7 +301,13 @@ export default function ListaOrdenesTrabajo() {
       ));
     });
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { cargar().then(() => setCargado(true)); }, []);
+
+  // El enlace del asistente trae una OT padre o una sub-OT: DetalleDocumento elige el modal por `ordenPadre`.
+  useAbrirDocumento(cargado, (id) => {
+    const orden = ordenes.find((o) => o._id === id);
+    if (orden) setSeleccionada(orden);
+  });
 
   // Las sub-OTs (ordenPadre != null) no aparecen como filas propias en
   // `ordenes` — se agrupan bajo `subOTs` de su padre y TablaOTs las renderiza
@@ -860,6 +868,7 @@ export default function ListaOrdenesTrabajo() {
 
     {seleccionada && (
       <DetalleDocumento
+        key={seleccionada._id}
         tipo="ot"
         data={seleccionada}
         onClose={() => { setSeleccionada(null); cargar(); }}
