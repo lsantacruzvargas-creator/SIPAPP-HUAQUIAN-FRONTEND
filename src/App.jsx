@@ -46,9 +46,7 @@ function AppShell({ children }) {
 function Layout({ children }) {
   return (
     <SidebarProvider>
-      <IaProvider>
-        <AppShell>{children}</AppShell>
-      </IaProvider>
+      <AppShell>{children}</AppShell>
     </SidebarProvider>
   );
 }
@@ -66,6 +64,7 @@ function HomeRedirect() {
 
 export default function App() {
   return (
+    <IaProvider>
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
 
@@ -258,5 +257,6 @@ export default function App() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </IaProvider>
   );
 }

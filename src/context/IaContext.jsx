@@ -1,28 +1,35 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import { fetchAuth, getToken, getUsuario } from "../utils/fetchAuth";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { fetchAuth, getToken } from "../utils/fetchAuth";
+import { debeConsultarEstado } from "../utils/asistente";
 
 const IaContext = createContext(null);
 
+// Se monta una sola vez sobre <Routes>. Sin listeners ni temporizadores: cada cambio de ruta
+// (login, logout y 401 también navegan) compara el token actual con el último consultado.
 export function IaProvider({ children }) {
-  const usuarioId = getUsuario()?.id;
-  const hayToken = Boolean(getToken());
-  // `para` ata la respuesta al usuario que la pidió: al cambiar de sesión, la anterior deja de valer.
-  const [respuesta, setRespuesta] = useState({ para: null, disponible: false });
+  const location = useLocation();
+  const tokenActual = getToken();
+  const tokenConsultado = useRef(null);
+  // `token` ata la respuesta a la sesión que la pidió; si la sesión cambió, deja de valer.
+  const [respuesta, setRespuesta] = useState({ token: null, disponible: false });
 
   useEffect(() => {
-    if (!hayToken) return;
-    let vigente = true;
+    const token = getToken();
+    const accion = debeConsultarEstado({ tokenActual: token, tokenConsultado: tokenConsultado.current });
+    if (accion === "limpiar") tokenConsultado.current = null;
+    if (accion !== "consultar") return;
+    tokenConsultado.current = token;
     fetchAuth("/ia/estado")
       .then(async (res) => (res.ok ? (await res.json()).disponible === true : false))
       .catch(() => false)
       .then((disponible) => {
-        if (vigente) setRespuesta({ para: usuarioId, disponible });
+        if (getToken() === token) setRespuesta({ token, disponible });
       });
-    return () => { vigente = false; };
-  }, [usuarioId, hayToken]);
+  }, [location]);
 
-  const vigente = hayToken && respuesta.para === usuarioId;
-  const valor = { disponible: vigente && respuesta.disponible, cargando: hayToken && !vigente };
+  const vigente = Boolean(tokenActual) && respuesta.token === tokenActual;
+  const valor = { disponible: vigente && respuesta.disponible, cargando: Boolean(tokenActual) && !vigente };
 
   return <IaContext.Provider value={valor}>{children}</IaContext.Provider>;
 }

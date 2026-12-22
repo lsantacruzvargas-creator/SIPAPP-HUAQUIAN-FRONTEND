@@ -7,6 +7,7 @@ import {
   destinoDeEnlace,
   formatoCelda,
   filasParaExcel,
+  debeConsultarEstado,
 } from "./asistente.js";
 
 test("puedeUsarAsistente: los ocho roles sí, los técnicos y vacíos no", () => {
@@ -82,4 +83,13 @@ test("filasParaExcel: etiquetas primero, formatos de la tabla y escape de fórmu
 
 test("filasParaExcel: sin filas devuelve solo las etiquetas", () => {
   assert.deepEqual(filasParaExcel([{ clave: "a", etiqueta: "A" }], []), [["A"]]);
+});
+
+test("debeConsultarEstado: decide según el token actual y el último consultado", () => {
+  assert.equal(debeConsultarEstado({ tokenActual: "b", tokenConsultado: "a" }), "consultar");
+  assert.equal(debeConsultarEstado({ tokenActual: "a", tokenConsultado: null }), "consultar");
+  assert.equal(debeConsultarEstado({ tokenActual: "a", tokenConsultado: "a" }), "nada");
+  assert.equal(debeConsultarEstado({ tokenActual: null, tokenConsultado: "a" }), "limpiar");
+  assert.equal(debeConsultarEstado({ tokenActual: "", tokenConsultado: "a" }), "limpiar");
+  assert.equal(debeConsultarEstado({ tokenActual: null, tokenConsultado: null }), "nada");
 });

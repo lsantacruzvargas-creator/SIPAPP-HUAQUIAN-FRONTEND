@@ -47,3 +47,9 @@ export function filasParaExcel(columnas, filas) {
     ...filas.map((fila) => columnas.map((c) => celda(fila[c.clave]))),
   ];
 }
+
+// El provider vive sobre las rutas y no se remonta: compara el token de la sesión con el último consultado.
+export function debeConsultarEstado({ tokenActual, tokenConsultado }) {
+  if (!tokenActual) return tokenConsultado ? "limpiar" : "nada";
+  return tokenActual === tokenConsultado ? "nada" : "consultar";
+}
