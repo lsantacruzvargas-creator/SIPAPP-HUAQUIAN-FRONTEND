@@ -110,9 +110,10 @@ export const hayEnProceso = (manuales) =>
   (Array.isArray(manuales) ? manuales : []).some((m) => m.estado === "procesando" || Boolean(m.progreso));
 
 export function etiquetaEstado(manual) {
-  const avance = manual.progreso ? ` (${manual.progreso.hechos} de ${manual.progreso.total})` : "";
+  // Mientras se extrae el texto el total todavía no se conoce (llega en 0).
+  const avance = manual.progreso?.total > 0 ? ` (${manual.progreso.hechos} de ${manual.progreso.total})` : "…";
   if (manual.estado === "error") return "Error";
-  if (manual.estado === "procesando") return manual.progreso ? `Procesando${avance}` : "Procesando…";
+  if (manual.estado === "procesando") return `Procesando${avance}`;
   return manual.progreso ? `Actualizando${avance}` : "Listo";
 }
 
@@ -122,14 +123,20 @@ const unicosOrdenados = (valores) => {
   return [...porClave.values()].sort((a, b) => a.localeCompare(b, "es"));
 };
 
-export function opcionesFiltro(manuales, marca) {
-  const listos = (Array.isArray(manuales) ? manuales : []).filter((m) => m.estado === "listo");
-  const deLaMarca = marca ? listos.filter((m) => sinTildes(m.marca) === sinTildes(marca)) : listos;
+function marcasYModelos(lista, marca) {
+  const deLaMarca = marca ? lista.filter((m) => sinTildes(m.marca) === sinTildes(marca)) : lista;
   return {
-    marcas: unicosOrdenados(listos.map((m) => m.marca)),
+    marcas: unicosOrdenados(lista.map((m) => m.marca)),
     modelos: unicosOrdenados(deLaMarca.map((m) => m.modelo)),
   };
 }
+
+export const opcionesFiltro = (manuales, marca) =>
+  marcasYModelos((Array.isArray(manuales) ? manuales : []).filter((m) => m.estado === "listo"), marca);
+
+// Para escribir la marca y el modelo como ya están en la biblioteca (la búsqueda los compara sin tildes ni mayúsculas,
+// pero dos formas distintas de la misma marca parten el filtro en dos).
+export const sugerenciasEquipo = (manuales, marca) => marcasYModelos(Array.isArray(manuales) ? manuales : [], marca);
 
 export function filtrarBiblioteca(manuales, texto) {
   const lista = Array.isArray(manuales) ? manuales : [];
@@ -142,6 +149,26 @@ export function tituloPorDefecto(nombreArchivo) {
   const nombre = String(nombreArchivo ?? "").split(/[\\/]/).pop();
   return nombre.replace(/\.[^./\\]+$/, "").slice(0, 200);
 }
+
+const PREFIJO_TITULO = { manual: "Manual", lista_parametros: "Lista de parámetros", ficha_tecnica: "Ficha técnica", otro: "Documento" };
+
+// Un nombre como «520-um001_-es-e» no dice nada al buscar; «Guía de instalación rápida» sí.
+const pareceCodigo = (nombre) => (nombre.match(/\p{L}{3,}/gu) ?? []).length < 2;
+
+// El título entra en la cabecera de cada fragmento al vectorizar: con marca y modelo, uno legible encuentra más.
+export function tituloSugerido({ nombreArchivo, marca, modelo, tipoDocumento } = {}) {
+  const base = tituloPorDefecto(nombreArchivo);
+  const equipo = [marca, modelo].map((v) => String(v ?? "").trim());
+  if (!base || equipo.some((v) => !v) || !pareceCodigo(base)) return base;
+  return `${PREFIJO_TITULO[tipoDocumento] ?? PREFIJO_TITULO.manual} ${equipo.join(" ")}`.slice(0, 200);
+}
+
+// Cambia cuando un documento entra o sale del proceso o avanza su progreso: el sondeo mide desde el último cambio.
+export const firmaProceso = (manuales) =>
+  (Array.isArray(manuales) ? manuales : [])
+    .filter((m) => m.estado === "procesando" || Boolean(m.progreso))
+    .map((m) => `${m._id}:${m.estado}:${m.progreso?.fase ?? ""}:${m.progreso?.hechos ?? ""}/${m.progreso?.total ?? ""}`)
+    .join("|");
 
 export function validarArchivoPdf({ name, size }) {
   if (!/\.pdf$/i.test(name ?? "")) return "Solo se aceptan archivos PDF.";

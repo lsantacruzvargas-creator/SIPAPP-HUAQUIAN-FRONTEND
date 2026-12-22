@@ -21,6 +21,9 @@ import {
   fuenteDeCita,
   respuestaPendiente,
   inicioExtracto,
+  tituloSugerido,
+  sugerenciasEquipo,
+  firmaProceso,
 } from "./manuales.js";
 
 test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
@@ -108,6 +111,11 @@ test("etiquetaEstado: los cuatro casos", () => {
   assert.equal(etiquetaEstado({ estado: "listo", progreso: null }), "Listo");
   assert.equal(etiquetaEstado({ estado: "listo", progreso: { fase: "vectorizando", hechos: 32, total: 160 } }), "Actualizando (32 de 160)");
   assert.equal(etiquetaEstado({ estado: "error", progreso: null }), "Error");
+});
+
+test("etiquetaEstado: mientras se extrae el texto (total 0) no muestra «0 de 0»", () => {
+  assert.equal(etiquetaEstado({ estado: "procesando", progreso: { fase: "extrayendo", hechos: 0, total: 0 } }), "Procesando…");
+  assert.equal(etiquetaEstado({ estado: "listo", progreso: { fase: "vectorizando", hechos: 0, total: 0 } }), "Actualizando…");
 });
 
 const BIBLIOTECA = [
@@ -223,4 +231,62 @@ test("respuestaPendiente: con la respuesta encendida, fuentes y sin respuesta ni
   assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes, respuesta: { texto: "x" }, errorRespuesta: "" }), false);
   assert.equal(respuestaPendiente({ respuestaRedactada: true, fuentes, respuesta: null, errorRespuesta: "ocupada" }), false);
   assert.equal(respuestaPendiente(null), false);
+});
+
+test("tituloSugerido: nombre de archivo con forma de código + marca y modelo → «{tipo} {marca} {modelo}»", () => {
+  const base = { nombreArchivo: "520-um001_-es-e.pdf", marca: "Allen-Bradley", modelo: "PowerFlex 520" };
+  assert.equal(tituloSugerido({ ...base, tipoDocumento: "manual" }), "Manual Allen-Bradley PowerFlex 520");
+  assert.equal(tituloSugerido({ ...base, tipoDocumento: "ficha_tecnica" }), "Ficha técnica Allen-Bradley PowerFlex 520");
+  assert.equal(tituloSugerido({ ...base, tipoDocumento: "lista_parametros" }), "Lista de parámetros Allen-Bradley PowerFlex 520");
+  assert.equal(tituloSugerido({ ...base, tipoDocumento: "otro" }), "Documento Allen-Bradley PowerFlex 520");
+  assert.equal(tituloSugerido({ ...base, tipoDocumento: undefined }), "Manual Allen-Bradley PowerFlex 520");
+  assert.equal(
+    tituloSugerido({ nombreArchivo: "420_OPI_21743802_sp_0705.pdf", marca: " Siemens ", modelo: " MICROMASTER 420 ", tipoDocumento: "manual" }),
+    "Manual Siemens MICROMASTER 420",
+  );
+});
+
+test("tituloSugerido: sin marca o sin modelo, o con un nombre que se lee, queda el nombre del archivo", () => {
+  assert.equal(tituloSugerido({ nombreArchivo: "520-um001_-es-e.pdf", marca: "Allen-Bradley", modelo: "  ", tipoDocumento: "manual" }), "520-um001_-es-e");
+  assert.equal(tituloSugerido({ nombreArchivo: "520-um001_-es-e.pdf", marca: "", modelo: "PowerFlex 520", tipoDocumento: "manual" }), "520-um001_-es-e");
+  assert.equal(
+    tituloSugerido({ nombreArchivo: "Siemens-Micromaster-440-Manual.pdf", marca: "Siemens", modelo: "MICROMASTER 440", tipoDocumento: "manual" }),
+    "Siemens-Micromaster-440-Manual",
+  );
+  assert.equal(
+    tituloSugerido({ nombreArchivo: "Guía de instalación rápida.pdf", marca: "Siemens", modelo: "G120", tipoDocumento: "manual" }),
+    "Guía de instalación rápida",
+  );
+  assert.equal(tituloSugerido({ nombreArchivo: undefined, marca: "Siemens", modelo: "G120", tipoDocumento: "manual" }), "");
+  assert.equal(tituloSugerido({}), "");
+});
+
+test("tituloSugerido: el título propuesto no pasa de 200 caracteres", () => {
+  const largo = "M".repeat(100);
+  assert.equal(tituloSugerido({ nombreArchivo: "x1.pdf", marca: largo, modelo: largo, tipoDocumento: "manual" }).length, 200);
+});
+
+test("sugerenciasEquipo: marcas y modelos de toda la biblioteca (cualquier estado), sin repetir por tildes ni mayúsculas", () => {
+  const lista = [
+    ...BIBLIOTECA,
+    { _id: "7", marca: "SIEMENS", modelo: "mm440", estado: "listo" },
+    { _id: "8", marca: "Siémens", modelo: "G120", estado: "procesando" },
+  ];
+  assert.deepEqual(sugerenciasEquipo(lista, "").marcas, ["Allen-Bradley", "Siemens", "Yota", "Zeta"]);
+  assert.deepEqual(sugerenciasEquipo(lista, "siemens").modelos, ["G120", "MM440", "S7-1200"]);
+  assert.deepEqual(sugerenciasEquipo(lista, "").modelos, ["520", "G120", "MM440", "S7-1200", "Y1", "Z1"]);
+  assert.deepEqual(sugerenciasEquipo(lista, "Marca nueva").modelos, []);
+  assert.deepEqual(sugerenciasEquipo(undefined, ""), { marcas: [], modelos: [] });
+});
+
+test("firmaProceso: vacía si nada está en proceso; cambia cuando avanza el progreso", () => {
+  assert.equal(firmaProceso([{ _id: "1", estado: "listo", progreso: null }, { _id: "2", estado: "error", progreso: null }]), "");
+  assert.equal(firmaProceso(undefined), "");
+  const a = firmaProceso([{ _id: "1", estado: "procesando", progreso: null }, { _id: "2", estado: "listo", progreso: null }]);
+  const b = firmaProceso([{ _id: "1", estado: "procesando", progreso: { fase: "extrayendo", hechos: 0, total: 212 } }]);
+  const c = firmaProceso([{ _id: "1", estado: "procesando", progreso: { fase: "vectorizando", hechos: 16, total: 304 } }]);
+  const d = firmaProceso([{ _id: "1", estado: "listo", progreso: { fase: "vectorizando", hechos: 16, total: 304 } }]);
+  assert.ok(a && b && c && d);
+  assert.equal(new Set([a, b, c, d]).size, 4);
+  assert.equal(firmaProceso([{ _id: "1", estado: "listo", progreso: { fase: "vectorizando", hechos: 16, total: 304 } }]), d);
 });

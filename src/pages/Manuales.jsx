@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { useIa } from "../context/IaContext";
 import ConsultaManuales from "../components/ConsultaManuales";
+import BibliotecaManuales from "../components/BibliotecaManuales";
 
 const PESTANAS = [
   { id: "consultar", etiqueta: "Consultar" },
@@ -69,16 +70,15 @@ export default function Manuales() {
         ))}
       </div>
 
-      {/* Oculta en vez de desmontada: cambiar de pestaña no corta una respuesta que se está redactando. */}
+      {/* Ocultas en vez de desmontadas: cambiar de pestaña no corta una respuesta que se está redactando, y la
+          Biblioteca sigue sondeando un documento en proceso, así Consultar lo ofrece en cuanto queda listo. */}
       <div hidden={pestana !== "consultar"}>
         <ConsultaManuales manuales={biblioteca.manuales} cargando={biblioteca.cargando} error={biblioteca.error} />
       </div>
-      {/* La tarea 12 recibe { manuales, cargando, error, recargar }. */}
-      {pestana === "biblioteca" && (
-        <p className="text-sm text-gray-400">
-          Biblioteca: pendiente. {biblioteca.cargando ? "Cargando…" : `${biblioteca.manuales.length} documentos.`}
-        </p>
-      )}
+      <div hidden={pestana !== "biblioteca"}>
+        <BibliotecaManuales manuales={biblioteca.manuales} cargando={biblioteca.cargando} error={biblioteca.error}
+          recargar={recargar} />
+      </div>
     </div>
   );
 }
