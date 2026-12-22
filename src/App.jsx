@@ -8,6 +8,7 @@ import { IaProvider, useIa } from "./context/IaContext.jsx";
 import PanelAsistente from "./components/PanelAsistente";
 import { getUsuario } from "./utils/fetchAuth";
 import { asistenteVisible } from "./utils/asistente";
+import { ROLES_MANUALES } from "./utils/manuales";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Empresas from "./pages/Empresas";
@@ -30,6 +31,7 @@ import Inventario from "./pages/Inventario";
 import Requerimientos from "./pages/Requerimientos";
 import TipoCambio from "./pages/TipoCambio";
 import Sistema from "./pages/Sistema";
+import Manuales from "./pages/Manuales";
 import NotFound from "./pages/NotFound";
 
 function AppShell({ children }) {
@@ -256,6 +258,15 @@ export default function App() {
         element={
           <ProtectedRoute roles={["admin", "jefatura"]}>
             <Layout><Sistema /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/manuales"
+        element={
+          <ProtectedRoute roles={ROLES_MANUALES}>
+            <Layout><Manuales /></Layout>
           </ProtectedRoute>
         }
       />

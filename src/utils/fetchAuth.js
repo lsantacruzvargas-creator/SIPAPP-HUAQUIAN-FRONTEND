@@ -29,9 +29,9 @@ export function logout() {
 // /uploads usan el componente ImagenProtegida o abrirArchivoProtegido()
 // (ambos hacen el fetch acá y arman una Object URL de blob, nunca exponen
 // la URL real con el token).
-export const fetchUpload = (ruta) => {
+export const fetchUpload = (ruta, { signal } = {}) => {
   const token = getToken();
-  return fetch(`${BASE}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  return fetch(`${BASE}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal });
 };
 
 // Para "ver en pestaña nueva" (click en una miniatura, un PDF, etc.): trae el

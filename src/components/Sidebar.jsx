@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getUsuario, logout, fetchAuth } from "../utils/fetchAuth.js";
 import { useSidebar } from "../context/SidebarContext.jsx";
+import { useIa } from "../context/IaContext.jsx";
+import { manualesVisible } from "../utils/manuales";
 import PanelNotificaciones from "./PanelNotificaciones";
 
 // "asistente" es el valor de rol real (DB/JWT/permisos) — solo se renombra
@@ -67,6 +69,9 @@ const IconChartBar = (p) => (
 const IconServer = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="6" rx="1.5" strokeWidth={2} /><rect x="3" y="14" width="18" height="6" rx="1.5" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 17h.01" /></svg>
 );
+const IconBook = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+);
 const IconPanelClose = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 4v16m4-8l-2 2 2 2" /></svg>
 );
@@ -88,6 +93,7 @@ export default function Sidebar() {
   const location  = useLocation();
   const usuario   = getUsuario();
   const { colapsado, setColapsado } = useSidebar();
+  const { disponible } = useIa();
   const [abierto, setAbierto]   = useState(false); // drawer móvil
   const [tema, setTema] = useState(() => localStorage.getItem("tema") || "claro");
 
@@ -175,6 +181,7 @@ export default function Sidebar() {
     { to: "/inventario", label: "Inventario", Icon: IconBoxes, show: esAdmin || esAlmacenero || esTecnico || esPlanner || esJefatura || esCoordinadora },
     { to: "/requerimientos", label: "Requerimientos", Icon: IconClipboardList, show: esAdmin || esAlmacenero || esJefatura },
     { to: "/aprobaciones", label: "Aprobaciones", Icon: IconCheckCircle, show: esAdmin || esJefatura },
+    { to: "/manuales", label: "Manuales", Icon: IconBook, show: manualesVisible(disponible, usuario?.rol) },
     { to: "/usuarios", label: "Usuarios", Icon: IconUsers, show: esAdmin },
     { to: "/sistema", label: "Sistema", Icon: IconServer, show: esAdmin || esJefatura },
   ];

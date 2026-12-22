@@ -1,0 +1,120 @@
+// Puras y sin dependencias de React/Vite: se prueban con `node --test`.
+
+// Los mismos cinco que `src/services/ia/manuales/roles.js` del Backend.
+export const ROLES_MANUALES = ["admin", "planner", "tecnico", "tecnico_prueba", "tecnico_intervencion"];
+
+export const puedeUsarManuales = (rol) => ROLES_MANUALES.includes(rol);
+
+export const manualesVisible = (disponible, rol) => disponible === true && puedeUsarManuales(rol);
+
+export const TIPOS_DOCUMENTO = [
+  { valor: "manual", etiqueta: "Manual" },
+  { valor: "lista_parametros", etiqueta: "Lista de parámetros" },
+  { valor: "ficha_tecnica", etiqueta: "Ficha técnica" },
+  { valor: "otro", etiqueta: "Otro" },
+];
+
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+
+const sinTildes = (texto) => String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const escaparRegex = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// `resaltar` son textos literales del fragmento (los calcula el backend): aquí solo se buscan tal cual.
+export function segmentosResaltados(texto, resaltar) {
+  if (!texto) return [];
+  const terminos = [...new Set((Array.isArray(resaltar) ? resaltar : []).filter((t) => typeof t === "string" && t))]
+    .sort((a, b) => b.length - a.length);
+  if (terminos.length === 0) return [{ texto, marcado: false }];
+  const regex = new RegExp(terminos.map(escaparRegex).join("|"), "gi");
+  const segmentos = [];
+  let desde = 0;
+  for (const m of texto.matchAll(regex)) {
+    if (m.index > desde) segmentos.push({ texto: texto.slice(desde, m.index), marcado: false });
+    segmentos.push({ texto: m[0], marcado: true });
+    desde = m.index + m[0].length;
+  }
+  if (desde < texto.length) segmentos.push({ texto: texto.slice(desde), marcado: false });
+  return segmentos;
+}
+
+// Una cita que el backend no validó (número sin fuente) se queda como texto: no se enlaza a nada.
+export function textoConCitas(respuesta, citas) {
+  const partes = [];
+  const agregarTexto = (texto) => {
+    if (!texto) return;
+    const ultima = partes[partes.length - 1];
+    if (ultima && "texto" in ultima) ultima.texto += texto;
+    else partes.push({ texto });
+  };
+  const porFuente = new Map((Array.isArray(citas) ? citas : []).map((c) => [c.fuente, c]));
+  const texto = typeof respuesta === "string" ? respuesta : "";
+  let desde = 0;
+  for (const m of texto.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
+    agregarTexto(texto.slice(desde, m.index));
+    for (const n of m[1].split(",").map((x) => Number(x.trim()))) {
+      const cita = porFuente.get(n);
+      if (cita) partes.push({ fuente: cita.fuente, pagina: cita.pagina });
+      else agregarTexto(`[${n}]`);
+    }
+    desde = m.index + m[0].length;
+  }
+  agregarTexto(texto.slice(desde));
+  return partes;
+}
+
+export const hayEnProceso = (manuales) =>
+  (Array.isArray(manuales) ? manuales : []).some((m) => m.estado === "procesando" || Boolean(m.progreso));
+
+export function etiquetaEstado(manual) {
+  const avance = manual.progreso ? ` (${manual.progreso.hechos} de ${manual.progreso.total})` : "";
+  if (manual.estado === "error") return "Error";
+  if (manual.estado === "procesando") return manual.progreso ? `Procesando${avance}` : "Procesando…";
+  return manual.progreso ? `Actualizando${avance}` : "Listo";
+}
+
+const unicosOrdenados = (valores) => {
+  const porClave = new Map();
+  for (const v of valores) if (v && !porClave.has(sinTildes(v))) porClave.set(sinTildes(v), v);
+  return [...porClave.values()].sort((a, b) => a.localeCompare(b, "es"));
+};
+
+export function opcionesFiltro(manuales, marca) {
+  const listos = (Array.isArray(manuales) ? manuales : []).filter((m) => m.estado === "listo");
+  const deLaMarca = marca ? listos.filter((m) => sinTildes(m.marca) === sinTildes(marca)) : listos;
+  return {
+    marcas: unicosOrdenados(listos.map((m) => m.marca)),
+    modelos: unicosOrdenados(deLaMarca.map((m) => m.modelo)),
+  };
+}
+
+export function filtrarBiblioteca(manuales, texto) {
+  const lista = Array.isArray(manuales) ? manuales : [];
+  const q = sinTildes(texto).trim();
+  if (!q) return lista;
+  return lista.filter((m) => sinTildes([m.titulo, m.marca, m.modelo, m.nombreOriginal].join(" ")).includes(q));
+}
+
+export function tituloPorDefecto(nombreArchivo) {
+  const nombre = String(nombreArchivo ?? "").split(/[\\/]/).pop();
+  return nombre.replace(/\.[^./\\]+$/, "").slice(0, 200);
+}
+
+export function validarArchivoPdf({ name, size }) {
+  if (!/\.pdf$/i.test(name ?? "")) return "Solo se aceptan archivos PDF.";
+  if (size > MAX_PDF_BYTES) return "El PDF pasa del máximo de 50 MB.";
+  return null;
+}
+
+export const urlConPagina = (url, pagina) => `${url}#page=${pagina}`;
+
+// Variable del módulo (decisión 16): sobrevive a navegar entre pantallas, no a recargar ni a cambiar de usuario.
+let recordada = null;
+
+export function recordarConsulta(usuarioId, datos) {
+  recordada = { usuarioId, datos };
+}
+
+export function consultaRecordada(usuarioId) {
+  return recordada && usuarioId != null && recordada.usuarioId === usuarioId ? recordada.datos : null;
+}
