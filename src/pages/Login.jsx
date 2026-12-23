@@ -49,7 +49,17 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="card w-full max-w-sm">
+      <div className="card relative w-full max-w-sm">
+        {conIa && (
+          <span title="Con asistente de IA" className="absolute top-3 right-3 text-blue-600">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" role="img"
+              aria-label="Con asistente de IA" className="w-8 h-8">
+              <path d="M10 3l1.8 4.7a2 2 0 0 0 1.2 1.2l4.7 1.8-4.7 1.8a2 2 0 0 0-1.2 1.2L10 18.4l-1.8-4.7A2 2 0 0 0 7 12.5l-4.7-1.8L7 8.9a2 2 0 0 0 1.2-1.2L10 3Z" />
+              <path d="M18.5 14l.8 2.1a1 1 0 0 0 .6.6l2.1.8-2.1.8a1 1 0 0 0-.6.6l-.8 2.1-.8-2.1a1 1 0 0 0-.6-.6l-2.1-.8 2.1-.8a1 1 0 0 0 .6-.6l.8-2.1Z" />
+              <path d="M18.5 2l.6 1.6a1 1 0 0 0 .6.6l1.6.6-1.6.6a1 1 0 0 0-.6.6l-.6 1.6-.6-1.6a1 1 0 0 0-.6-.6l-1.6-.6 1.6-.6a1 1 0 0 0 .6-.6l.6-1.6Z" />
+            </svg>
+          </span>
+        )}
         <div className="flex items-center justify-center gap-3 mb-6">
           <img src={`${import.meta.env.BASE_URL}assets/logos/logo_huaquian.jpg`} alt="Huaquian"
             className="w-9 h-9 rounded-xl object-contain" />
@@ -60,18 +70,6 @@ export default function Login() {
             <p className="text-xs text-gray-400">Huaquian</p>
           </div>
         </div>
-
-        {conIa && (
-          <p className="flex items-center justify-center gap-1.5 -mt-3 mb-5 text-xs font-medium text-blue-600">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
-              className="w-4 h-4">
-              <path d="M10 3l1.8 4.7a2 2 0 0 0 1.2 1.2l4.7 1.8-4.7 1.8a2 2 0 0 0-1.2 1.2L10 18.4l-1.8-4.7A2 2 0 0 0 7 12.5l-4.7-1.8L7 8.9a2 2 0 0 0 1.2-1.2L10 3Z" />
-              <path d="M18.5 14l.8 2.1a1 1 0 0 0 .6.6l2.1.8-2.1.8a1 1 0 0 0-.6.6l-.8 2.1-.8-2.1a1 1 0 0 0-.6-.6l-2.1-.8 2.1-.8a1 1 0 0 0 .6-.6l.8-2.1Z" />
-              <path d="M18.5 2l.6 1.6a1 1 0 0 0 .6.6l1.6.6-1.6.6a1 1 0 0 0-.6.6l-.6 1.6-.6-1.6a1 1 0 0 0-.6-.6l-1.6-.6 1.6-.6a1 1 0 0 0 .6-.6l.6-1.6Z" />
-            </svg>
-            Con asistente de IA
-          </p>
-        )}
 
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2 mb-4">
