@@ -280,7 +280,9 @@ export default function EmitirComprobante() {
   useEffect(() => {
     const c = location.state?.comprobante;
     if (c) {
-      setTipoDoc(location.state.tipoDocDestino || "07");
+      const tipoDestino = location.state.tipoDocDestino || "07";
+      setTipoDoc(tipoDestino);
+      setSerie(SERIE_POR_TIPO[tipoDestino]);
       aplicarComprobanteReferencia(c);
     }
     const pre = location.state?.prellenarDesdeOC;
