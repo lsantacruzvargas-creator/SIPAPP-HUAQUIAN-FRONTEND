@@ -27,6 +27,7 @@ import {
   avisoEquipo,
   equiposDe,
   crearPedidoUnico,
+  mostrarLineaEquipo,
 } from "./manuales.js";
 
 test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
@@ -359,4 +360,13 @@ test("crearPedidoUnico: si mientras espera llega otra búsqueda, la intermedia n
   assert.deepEqual(llamadas, [1, 3]);
   pendientes[1].resolver("r3");
   assert.equal(await p3, "r3");
+});
+
+test("mostrarLineaEquipo: con equipo detectado, salvo que marca y modelo ya estén filtrados", () => {
+  const equipo = [{ marca: "Siemens", modelo: "MICROMASTER 420" }];
+  assert.equal(mostrarLineaEquipo(equipo, { marca: "", modelo: "" }), true);
+  assert.equal(mostrarLineaEquipo(equipo, { marca: "Siemens", modelo: "" }), true);
+  assert.equal(mostrarLineaEquipo(equipo, { marca: "Siemens", modelo: "MICROMASTER 420" }), false);
+  assert.equal(mostrarLineaEquipo([], { marca: "", modelo: "" }), false);
+  assert.equal(mostrarLineaEquipo(null, null), false);
 });

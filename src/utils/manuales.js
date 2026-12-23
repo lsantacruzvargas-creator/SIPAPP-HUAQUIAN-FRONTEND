@@ -211,6 +211,10 @@ export function equiposDe(lista) {
     .map(({ marca, modelo }) => ({ marca, modelo }));
 }
 
+// Con marca y modelo ya filtrados, «Buscar en todos» no ampliaría nada: la línea del equipo sobra.
+export const mostrarLineaEquipo = (equipo, filtros) =>
+  Array.isArray(equipo) && equipo.length > 0 && !(filtros?.marca && filtros?.modelo);
+
 // El servidor admite una respuesta en curso por usuario (429 «Ya hay una respuesta en curso»): una búsqueda nueva
 // espera a la que está en vuelo antes de pedir la suya, y si mientras tanto llegó otra, no pide (devuelve null).
 export function crearPedidoUnico(pedir) {

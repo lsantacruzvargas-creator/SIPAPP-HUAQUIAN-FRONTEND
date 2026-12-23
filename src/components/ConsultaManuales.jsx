@@ -3,7 +3,7 @@ import { fetchAuth, mensajeError, getUsuario } from "../utils/fetchAuth";
 import { abrirPdfEnPagina } from "../utils/pdfManuales";
 import {
   TIPOS_DOCUMENTO, opcionesFiltro, segmentosResaltados, textoConCitas, recordarConsulta, consultaRecordada,
-  leerRespuesta, fuenteDeCita, respuestaPendiente, inicioExtracto, crearPedidoUnico, equiposDe, hayEnProceso,
+  leerRespuesta, fuenteDeCita, respuestaPendiente, inicioExtracto, crearPedidoUnico, equiposDe, hayEnProceso, mostrarLineaEquipo,
 } from "../utils/manuales";
 
 const MAX_CARACTERES = 500;
@@ -315,11 +315,11 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
           {listos.length > 0
             ? "Ningún documento coincide con esos filtros."
             : hayEnProceso(manuales)
-              ? "Tus documentos aún se están procesando. Vuelve a buscar cuando estén listos."
+              ? "Los documentos de la biblioteca aún se están procesando. Vuelve a buscar cuando estén listos."
               : "La biblioteca no tiene documentos listos. Sube un manual en la pestaña Biblioteca."}
         </p>
       )}
-      {fuentes?.length > 0 && equipo.length > 0 && (
+      {fuentes?.length > 0 && mostrarLineaEquipo(equipo, filtros) && (
         <p className="text-xs text-gray-600 flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <span>Mostrando primero: <span className="font-medium text-gray-800 break-words">{equipo.map(nombreEquipo).join(", ")}</span></span>
           <span aria-hidden="true">·</span>
