@@ -3,7 +3,7 @@ import { fetchAuth, mensajeError, getUsuario } from "../utils/fetchAuth";
 import { abrirPdfEnPagina } from "../utils/pdfManuales";
 import {
   TIPOS_DOCUMENTO, opcionesFiltro, segmentosResaltados, textoConCitas, recordarConsulta, consultaRecordada,
-  leerRespuesta, fuenteDeCita, respuestaPendiente, inicioExtracto,
+  leerRespuesta, fuenteDeCita, respuestaPendiente, inicioExtracto, crearPedidoUnico, equiposDe, hayEnProceso,
 } from "../utils/manuales";
 
 const MAX_CARACTERES = 500;
@@ -18,6 +18,8 @@ const estadoInicial = (recordada) => ({
   filtros: recordada?.filtros ?? SIN_FILTROS,
   buscando: false,
   fuentes: recordada?.fuentes ?? null,
+  equipo: recordada?.equipo ?? [],
+  equiposPosibles: recordada?.equiposPosibles ?? [],
   respuestaRedactada: recordada?.respuestaRedactada ?? false,
   respuesta: recordada?.respuesta ?? null,
   redactando: respuestaPendiente(recordada),
@@ -26,35 +28,29 @@ const estadoInicial = (recordada) => ({
 });
 
 // La respuesta en camino sobrevive a la pantalla: al volver a Manuales se espera la misma petición en vez de pedir
-// otra (que competiría con ella por los dos cupos de generación y daría "ocupada").
-let enCamino = null;
-
-function pedirRespuesta(base) {
-  if (enCamino?.base === base) return enCamino.promesa;
+// otra (que competiría con ella por los dos cupos de generación y daría "ocupada"). Una búsqueda nueva durante la
+// redacción espera a que termine la anterior: el servidor admite una sola por usuario.
+const pedirRespuesta = crearPedidoUnico(async (base) => {
   const fragmentoIds = base.fuentes.slice(0, MAX_FUENTES_RESPUESTA).map((f) => f.fragmentoId);
-  const promesa = (async () => {
-    try {
-      const res = await fetchAuth("/ia/manuales/responder", {
-        method: "POST", body: JSON.stringify({ pregunta: base.pregunta, fragmentoIds }),
-      });
-      if (!res.ok) {
-        return { respuesta: null, errorRespuesta: await mensajeError(res, "No pude redactar la respuesta. Revisa las fuentes.") };
-      }
-      return { respuesta: leerRespuesta(await res.json(), fragmentoIds.length), errorRespuesta: "" };
-    } catch {
-      return { respuesta: null, errorRespuesta: SIN_CONEXION };
-    } finally {
-      if (enCamino?.base === base) enCamino = null;
+  try {
+    const res = await fetchAuth("/ia/manuales/responder", {
+      method: "POST", body: JSON.stringify({ pregunta: base.pregunta, fragmentoIds }),
+    });
+    if (!res.ok) {
+      return { respuesta: null, errorRespuesta: await mensajeError(res, "No pude redactar la respuesta. Revisa las fuentes.") };
     }
-  })();
-  enCamino = { base, promesa };
-  return promesa;
-}
+    return { respuesta: leerRespuesta(await res.json(), fragmentoIds.length), errorRespuesta: "" };
+  } catch {
+    return { respuesta: null, errorRespuesta: SIN_CONEXION };
+  }
+});
 
 // Se recuerda solo si la consulta recordada sigue siendo esta (no hubo otra búsqueda ni cambio de sesión), y se
 // muestra solo si es la última petición de esta pantalla montada.
 async function redactar({ base, mia, peticion, setEstado, usuarioId }) {
   const resultado = await pedirRespuesta(base);
+  // null: llegó otra búsqueda mientras esperaba su turno; esa trae su propia respuesta.
+  if (!resultado) return;
   if (consultaRecordada(usuarioId) === base) recordarConsulta(usuarioId, { ...base, ...resultado });
   if (mia === peticion.current) setEstado((e) => ({ ...e, ...resultado, redactando: false }));
 }
@@ -93,7 +89,11 @@ function Fuente({ id, numero, fuente }) {
           <p className="text-sm font-semibold text-gray-800 break-words">
             {numero}. {manual.titulo} — p. {fuente.pagina} del PDF
           </p>
-          {equipo && <p className="text-xs text-gray-500 break-words">{equipo}</p>}
+          {(equipo || manual.subidoPor) && (
+            <p className="text-xs text-gray-500 break-words">
+              {[equipo, manual.subidoPor && `Subido por ${manual.subidoPor}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {idioma && (
@@ -140,13 +140,15 @@ function Fuente({ id, numero, fuente }) {
   );
 }
 
-function BotonCita({ cita, indice, onIr }) {
+// Con el modelo del equipo: dos manuales de la misma marca se distinguen en la cita sin abrir la fuente.
+function BotonCita({ cita, indice, modelo, onIr }) {
   if (indice < 0) return <span className="whitespace-nowrap">[{cita.fuente} · p. {cita.pagina}]</span>;
+  const deEquipo = modelo ? ` · ${modelo}` : "";
   return (
     <button type="button" onClick={() => onIr(indice)}
-      aria-label={`Ir a la fuente ${indice + 1}, página ${cita.pagina} del PDF`}
+      aria-label={`Ir a la fuente ${indice + 1}${modelo ? `, ${modelo}` : ""}, página ${cita.pagina} del PDF`}
       className={`whitespace-nowrap rounded px-1 text-blue-700 font-medium hover:underline enlace-asistente ${FOCO}`}>
-      [{indice + 1} · p. {cita.pagina}]
+      [{indice + 1}{deEquipo} · p. {cita.pagina}]
     </button>
   );
 }
@@ -155,7 +157,9 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
   const [estado, setEstado] = useState(() => estadoInicial(consultaRecordada(getUsuario()?.id)));
   const peticion = useRef(0);
   const idBase = useId();
-  const { pregunta, filtros, buscando, fuentes, respuestaRedactada, respuesta, redactando, errorBusqueda, errorRespuesta } = estado;
+  const {
+    pregunta, filtros, buscando, fuentes, equipo, equiposPosibles, respuestaRedactada, respuesta, redactando, errorBusqueda, errorRespuesta,
+  } = estado;
 
   // Volver a la pantalla con la respuesta aún en camino: se sigue esperando la misma petición.
   useEffect(() => {
@@ -180,16 +184,22 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
     });
   };
 
-  const buscar = async () => {
+  // «Buscar en todos» relanza sin dar preferencia al equipo nombrado; un equipo de los posibles, con sus filtros.
+  const buscar = async ({ sinEquipo = false, conFiltros = filtros } = {}) => {
     const texto = pregunta.trim();
     if (!texto || buscando) return;
     const mia = ++peticion.current;
     const usuarioId = getUsuario()?.id;
-    setEstado((e) => ({ ...e, buscando: true, errorBusqueda: "", fuentes: null, respuesta: null, redactando: false, errorRespuesta: "" }));
+    setEstado((e) => ({
+      ...e, filtros: conFiltros, buscando: true, errorBusqueda: "", fuentes: null, equipo: [], equiposPosibles: [], respuesta: null,
+      redactando: false, errorRespuesta: "",
+    }));
     let datos = null;
     let fallo = "";
     try {
-      const res = await fetchAuth("/ia/manuales/buscar", { method: "POST", body: JSON.stringify({ pregunta: texto, ...filtros }) });
+      const res = await fetchAuth("/ia/manuales/buscar", {
+        method: "POST", body: JSON.stringify({ pregunta: texto, ...conFiltros, ...(sinEquipo ? { sinEquipo: true } : {}) }),
+      });
       if (res.ok) datos = await res.json();
       else fallo = await mensajeError(res, "No pude buscar en los manuales. Intenta de nuevo.");
     } catch {
@@ -197,8 +207,10 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
     }
     if (mia !== peticion.current) return;
     const base = {
-      pregunta: texto, filtros,
+      pregunta: texto, filtros: conFiltros,
       fuentes: fallo ? null : (Array.isArray(datos?.fuentes) ? datos.fuentes : []),
+      equipo: fallo ? [] : equiposDe(datos?.equipo),
+      equiposPosibles: fallo ? [] : equiposDe(datos?.equiposPosibles),
       respuestaRedactada: !fallo && datos?.respuestaRedactada === true,
       respuesta: null, errorRespuesta: "",
     };
@@ -206,7 +218,8 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
     recordarConsulta(usuarioId, base);
     // Pregunta y filtros quedan como el técnico los tenga ahora (pudo cambiarlos mientras se buscaba).
     setEstado((e) => ({
-      ...e, fuentes: base.fuentes, respuestaRedactada: base.respuestaRedactada, respuesta: null, errorRespuesta: "",
+      ...e, fuentes: base.fuentes, equipo: base.equipo, equiposPosibles: base.equiposPosibles,
+      respuestaRedactada: base.respuestaRedactada, respuesta: null, errorRespuesta: "",
       buscando: false, redactando: pendiente, errorBusqueda: fallo,
     }));
     if (pendiente) redactar({ base, mia, peticion, setEstado, usuarioId });
@@ -230,7 +243,10 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
 
   const citaDe = (n) => respuesta?.citas.find((c) => c.fuente === n);
   const listos = manuales.filter((m) => m.estado === "listo");
-  const bibliotecaVacia = !cargando && manuales.length === 0;
+  // Con la carga fallida no se sabe si está vacía: el error ya se muestra arriba.
+  const bibliotecaVacia = !cargando && !error && manuales.length === 0;
+  const nombreEquipo = (e) => [e.marca, e.modelo].filter(Boolean).join(" ");
+  const partes = respuesta && !respuesta.sinBase ? textoConCitas(respuesta.texto, respuesta.citas) : [];
   const mostrarRespuesta = respuestaRedactada && fuentes?.length > 0;
 
   return (
@@ -294,12 +310,36 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
       {bibliotecaVacia && !fuentes?.length && (
         <p className="text-sm text-gray-500">La biblioteca está vacía. Sube un manual en la pestaña Biblioteca.</p>
       )}
-      {!bibliotecaVacia && fuentes?.length === 0 && (
+      {!bibliotecaVacia && !error && fuentes?.length === 0 && (
         <p className="text-sm text-gray-500">
-          {listos.length === 0
-            ? "La biblioteca está vacía. Sube un manual en la pestaña Biblioteca."
-            : "Ningún documento coincide con esos filtros."}
+          {listos.length > 0
+            ? "Ningún documento coincide con esos filtros."
+            : hayEnProceso(manuales)
+              ? "Tus documentos aún se están procesando. Vuelve a buscar cuando estén listos."
+              : "La biblioteca no tiene documentos listos. Sube un manual en la pestaña Biblioteca."}
         </p>
+      )}
+      {fuentes?.length > 0 && equipo.length > 0 && (
+        <p className="text-xs text-gray-600 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>Mostrando primero: <span className="font-medium text-gray-800 break-words">{equipo.map(nombreEquipo).join(", ")}</span></span>
+          <span aria-hidden="true">·</span>
+          <button type="button" onClick={() => buscar({ sinEquipo: true })} disabled={buscando}
+            className={`rounded px-1 text-blue-700 font-medium hover:underline enlace-asistente ${FOCO}`}>
+            Buscar en todos
+          </button>
+        </p>
+      )}
+      {fuentes && equiposPosibles.length > 0 && (
+        <div className="text-xs text-gray-600 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>Hay más de un equipo con ese nombre:</span>
+          {equiposPosibles.map((e) => (
+            <button key={`${e.marca}\u0000${e.modelo}`} type="button" disabled={buscando}
+              onClick={() => buscar({ conFiltros: { ...filtros, marca: e.marca, modelo: e.modelo } })}
+              className={`btn-secondary px-2 py-1 text-xs break-words ${FOCO}`}>
+              {nombreEquipo(e)}
+            </button>
+          ))}
+        </div>
       )}
       {buscando && <p className="text-sm text-gray-500 motion-safe:animate-pulse" aria-hidden="true">Buscando en los manuales…</p>}
 
@@ -317,18 +357,26 @@ export default function ConsultaManuales({ manuales, cargando, error }) {
             {!redactando && !errorRespuesta && respuesta && !respuesta.sinBase && (
               <>
                 <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line break-words">
-                  {textoConCitas(respuesta.texto, respuesta.citas).map((parte, i) =>
-                    "texto" in parte
-                      ? <span key={i}>{parte.texto}</span>
-                      : <BotonCita key={i} cita={citaDe(parte.fuente)} indice={fuenteDeCita(fuentes, citaDe(parte.fuente))} onIr={irAFuente} />,
-                  )}
+                  {partes.map((parte, i) => {
+                    if ("texto" in parte) return <span key={i}>{parte.texto}</span>;
+                    const indice = fuenteDeCita(fuentes, citaDe(parte.fuente));
+                    // Dos citas seguidas ("[1, 2]") con un espacio entre ellas.
+                    const contigua = i > 0 && !("texto" in partes[i - 1]);
+                    return (
+                      <span key={i}>
+                        {contigua && " "}
+                        <BotonCita cita={citaDe(parte.fuente)} indice={indice} modelo={fuentes[indice]?.manual?.modelo} onIr={irAFuente} />
+                      </span>
+                    );
+                  })}
                 </p>
                 {respuesta.citas.length > 0 && (
                   <p className="text-xs text-gray-600 flex flex-wrap items-center gap-x-1 gap-y-1">
                     <span>Fuentes:</span>
-                    {respuesta.citas.map((c) => (
-                      <BotonCita key={c.fuente} cita={c} indice={fuenteDeCita(fuentes, c)} onIr={irAFuente} />
-                    ))}
+                    {respuesta.citas.map((c) => {
+                      const indice = fuenteDeCita(fuentes, c);
+                      return <BotonCita key={c.fuente} cita={c} indice={indice} modelo={fuentes[indice]?.manual?.modelo} onIr={irAFuente} />;
+                    })}
                   </p>
                 )}
                 {respuesta.fuentesLeidas < respuesta.enviadas && (

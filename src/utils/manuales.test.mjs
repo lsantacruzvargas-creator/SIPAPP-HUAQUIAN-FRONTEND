@@ -24,6 +24,9 @@ import {
   tituloSugerido,
   sugerenciasEquipo,
   firmaProceso,
+  avisoEquipo,
+  equiposDe,
+  crearPedidoUnico,
 } from "./manuales.js";
 
 test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
@@ -289,4 +292,71 @@ test("firmaProceso: vacía si nada está en proceso; cambia cuando avanza el pro
   assert.ok(a && b && c && d);
   assert.equal(new Set([a, b, c, d]).size, 4);
   assert.equal(firmaProceso([{ _id: "1", estado: "listo", progreso: { fase: "vectorizando", hechos: 16, total: 304 } }]), d);
+});
+
+// --- Revisión final de la fase 5 ---
+
+test("avisoEquipo: avisa si falta la marca, el modelo o los dos; con los dos, nada", () => {
+  assert.equal(avisoEquipo("", " "), "Sin marca ni modelo, el documento será más difícil de encontrar.");
+  assert.equal(avisoEquipo("Siemens", ""), "Sin modelo, el documento será más difícil de encontrar.");
+  assert.equal(avisoEquipo("  ", "MICROMASTER 420"), "Sin marca, el documento será más difícil de encontrar.");
+  assert.equal(avisoEquipo("Siemens", "MICROMASTER 420"), null);
+});
+
+test("equiposDe: solo { marca, modelo } de texto, hasta 5; cualquier otra forma da []", () => {
+  assert.deepEqual(equiposDe([{ marca: "Siemens", modelo: "MICROMASTER 420", _id: "x" }, { marca: 5 }, null, "x"]), [{ marca: "Siemens", modelo: "MICROMASTER 420" }]);
+  assert.deepEqual(equiposDe(Array.from({ length: 7 }, (_, i) => ({ marca: "M", modelo: `X${i}` }))).length, 5);
+  for (const malo of [undefined, null, "x", {}, 3]) assert.deepEqual(equiposDe(malo), []);
+});
+
+function diferido() {
+  let resolver;
+  const promesa = new Promise((r) => { resolver = r; });
+  return { promesa, resolver };
+}
+const vuelta = () => new Promise((r) => setImmediate(r));
+
+test("crearPedidoUnico: la misma base comparte la petición; otra base espera a la que está en vuelo antes de pedir", async () => {
+  const llamadas = [];
+  const pendientes = [];
+  const pedirUna = crearPedidoUnico((base) => {
+    llamadas.push(base.n);
+    const d = diferido();
+    pendientes.push(d);
+    return d.promesa;
+  });
+  const b1 = { n: 1 };
+  const b2 = { n: 2 };
+  const p1 = pedirUna(b1);
+  assert.equal(pedirUna(b1), p1);
+  const p2 = pedirUna(b2);
+  await vuelta();
+  assert.deepEqual(llamadas, [1]);
+  pendientes[0].resolver("r1");
+  assert.equal(await p1, "r1");
+  await vuelta();
+  assert.deepEqual(llamadas, [1, 2]);
+  pendientes[1].resolver("r2");
+  assert.equal(await p2, "r2");
+});
+
+test("crearPedidoUnico: si mientras espera llega otra búsqueda, la intermedia no pide (devuelve null)", async () => {
+  const llamadas = [];
+  const pendientes = [];
+  const pedirUna = crearPedidoUnico((base) => {
+    llamadas.push(base.n);
+    const d = diferido();
+    pendientes.push(d);
+    return d.promesa;
+  });
+  const p1 = pedirUna({ n: 1 });
+  const p2 = pedirUna({ n: 2 });
+  const p3 = pedirUna({ n: 3 });
+  pendientes[0].resolver("r1");
+  await p1;
+  assert.equal(await p2, null);
+  await vuelta();
+  assert.deepEqual(llamadas, [1, 3]);
+  pendientes[1].resolver("r3");
+  assert.equal(await p3, "r3");
 });

@@ -192,3 +192,44 @@ export function olvidarConsulta() {
 export function consultaRecordada(usuarioId) {
   return recordada && usuarioId != null && recordada.usuarioId === usuarioId ? recordada.datos : null;
 }
+
+// Sin marca o sin modelo un documento se encuentra peor y la búsqueda no puede darle el primer tramo al nombrarlo.
+export function avisoEquipo(marca, modelo) {
+  const falta = [!String(marca ?? "").trim() && "marca", !String(modelo ?? "").trim() && "modelo"].filter(Boolean);
+  if (!falta.length) return null;
+  return `Sin ${falta.join(" ni ")}, el documento será más difícil de encontrar.`;
+}
+
+const MAX_EQUIPOS = 5;
+
+// `equipo` y `equiposPosibles` de la búsqueda: solo marca y modelo de texto (se muestran como texto plano).
+export function equiposDe(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista
+    .filter((e) => typeof e?.marca === "string" && typeof e?.modelo === "string")
+    .slice(0, MAX_EQUIPOS)
+    .map(({ marca, modelo }) => ({ marca, modelo }));
+}
+
+// El servidor admite una respuesta en curso por usuario (429 «Ya hay una respuesta en curso»): una búsqueda nueva
+// espera a la que está en vuelo antes de pedir la suya, y si mientras tanto llegó otra, no pide (devuelve null).
+export function crearPedidoUnico(pedir) {
+  let enCamino = null;
+  return function pedirUna(base) {
+    if (enCamino?.base === base) return enCamino.promesa;
+    const anterior = enCamino?.promesa;
+    const promesa = (async () => {
+      try {
+        if (anterior) {
+          await anterior.catch(() => null);
+          if (enCamino?.base !== base) return null;
+        }
+        return await pedir(base);
+      } finally {
+        if (enCamino?.base === base) enCamino = null;
+      }
+    })();
+    enCamino = { base, promesa };
+    return promesa;
+  };
+}

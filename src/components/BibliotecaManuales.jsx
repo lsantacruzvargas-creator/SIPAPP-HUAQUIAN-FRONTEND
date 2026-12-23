@@ -4,7 +4,7 @@ import { formatearFecha } from "../utils/fecha";
 import TablaScroll from "./TablaScroll";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import {
-  TIPOS_DOCUMENTO, etiquetaEstado, filtrarBiblioteca, firmaProceso, sugerenciasEquipo, tituloSugerido, validarArchivoPdf,
+  TIPOS_DOCUMENTO, avisoEquipo, etiquetaEstado, filtrarBiblioteca, firmaProceso, sugerenciasEquipo, tituloSugerido, validarArchivoPdf,
 } from "../utils/manuales";
 
 const SONDEO_MS = 5_000;
@@ -52,7 +52,7 @@ function ModalDocumento({ manual, manuales, onCerrar, onGuardado }) {
     error: "",
   });
   const { marcas, modelos } = sugerenciasEquipo(manuales, form.marca);
-  const sinEquipo = !form.marca.trim() && !form.modelo.trim();
+  const aviso = avisoEquipo(form.marca, form.modelo);
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
@@ -165,10 +165,8 @@ function ModalDocumento({ manual, manuales, onCerrar, onGuardado }) {
               </datalist>
             </div>
           </div>
-          {sinEquipo && (
-            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-              Sin marca ni modelo, el documento será más difícil de encontrar.
-            </p>
+          {aviso && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">{aviso}</p>
           )}
 
           <div className={`grid grid-cols-1 gap-3 ${esEdicion ? "sm:grid-cols-2" : ""}`}>
