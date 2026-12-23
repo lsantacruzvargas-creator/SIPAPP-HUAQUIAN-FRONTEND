@@ -1,7 +1,7 @@
 // Puras y sin dependencias de React/Vite: se prueban con `node --test`.
 
-// Los mismos cinco que `src/services/ia/manuales/roles.js` del Backend.
-export const ROLES_MANUALES = ["admin", "planner", "tecnico", "tecnico_prueba", "tecnico_intervencion"];
+// Los mismos seis que `src/services/ia/manuales/roles.js` del Backend.
+export const ROLES_MANUALES = ["admin", "planner", "coordinadora", "tecnico", "tecnico_prueba", "tecnico_intervencion"];
 
 export const puedeUsarManuales = (rol) => ROLES_MANUALES.includes(rol);
 

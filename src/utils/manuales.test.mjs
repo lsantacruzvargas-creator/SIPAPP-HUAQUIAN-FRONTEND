@@ -30,8 +30,8 @@ import {
   mostrarLineaEquipo,
 } from "./manuales.js";
 
-test("puedeUsarManuales: los cinco roles del backend sí, el resto no", () => {
-  assert.deepEqual(ROLES_MANUALES, ["admin", "planner", "tecnico", "tecnico_prueba", "tecnico_intervencion"]);
+test("puedeUsarManuales: los seis roles del backend sí, el resto no", () => {
+  assert.deepEqual(ROLES_MANUALES, ["admin", "planner", "coordinadora", "tecnico", "tecnico_prueba", "tecnico_intervencion"]);
   for (const rol of ROLES_MANUALES) assert.equal(puedeUsarManuales(rol), true, rol);
   for (const rol of ["facturacion", "jefatura", "almacenero", "asistente", "", undefined, null]) {
     assert.equal(puedeUsarManuales(rol), false, String(rol));
