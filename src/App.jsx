@@ -26,6 +26,7 @@ import Inventario from "./pages/Inventario";
 import Requerimientos from "./pages/Requerimientos";
 import TipoCambio from "./pages/TipoCambio";
 import Sistema from "./pages/Sistema";
+import Activos from "./pages/Activos";
 import NotFound from "./pages/NotFound";
 
 function AppShell({ children }) {
@@ -249,6 +250,15 @@ export default function App() {
         element={
           <ProtectedRoute roles={["admin", "jefatura"]}>
             <Layout><Sistema /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/activos"
+        element={
+          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "tecnico", "tecnico_prueba", "tecnico_intervencion"]}>
+            <Layout><Activos /></Layout>
           </ProtectedRoute>
         }
       />
