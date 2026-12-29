@@ -6,13 +6,15 @@ import { ROLES_CREAN } from "../../utils/proyectos";
 import SelectPersona from "./SelectPersona";
 
 function ModalDatos({ proyecto, personas, cambiar, onClose }) {
-  // La versión de cuando se abrió: si otra persona guardó mientras tanto, el servidor avisa en vez de pisar lo suyo.
-  const [versionFicha] = useState(proyecto.versionFicha);
-  const [f, setF] = useState({
+  // La versión de cuando se abrió: si otra persona guardó mientras tanto, el servidor avisa. Después de ese
+  // aviso (null) se usa la última, y como solo viaja lo que se tocó, lo de la otra persona se conserva.
+  const [version, setVersion] = useState(proyecto.versionFicha);
+  const [inicial] = useState({
     titulo: proyecto.titulo, necesidad: proyecto.necesidad, alcance: proyecto.alcance, contacto: { nombre: "", telefono: "", correo: "", ...proyecto.contacto },
     responsable: proyecto.responsable, participantes: proyecto.participantes, planta: proyecto.planta,
     fechaInicio: proyecto.fechaInicio || "", fechaComprometida: proyecto.fechaComprometida || "",
   });
+  const [f, setF] = useState(inicial);
   const poner = (c) => setF((prev) => ({ ...prev, ...c }));
   const contacto = (c) => (e) => poner({ contacto: { ...f.contacto, [c]: e.target.value } });
   const [plantas, setPlantas] = useState([]);
@@ -23,12 +25,22 @@ function ModalDatos({ proyecto, personas, cambiar, onClose }) {
 
   const libres = personas.filter((p) => !f.participantes.some((x) => x._id === p._id) && p._id !== f.responsable?._id);
   const guardar = async () => {
-    await cambiar("", "PUT", {
-      versionFicha, titulo: f.titulo, necesidad: f.necesidad, alcance: f.alcance, contacto: f.contacto, responsable: f.responsable?._id || "",
-      participantes: f.participantes.map((p) => p._id), fechaInicio: f.fechaInicio || null, fechaComprometida: f.fechaComprometida || null, planta: f.planta,
+    const paraEnviar = (d) => ({
+      titulo: d.titulo, necesidad: d.necesidad, alcance: d.alcance, contacto: d.contacto, responsable: d.responsable?._id || "",
+      participantes: d.participantes.map((p) => p._id), fechaInicio: d.fechaInicio || null, fechaComprometida: d.fechaComprometida || null, planta: d.planta,
     });
+    const antes = paraEnviar(inicial);
+    const cambios = Object.fromEntries(Object.entries(paraEnviar(f)).filter(([c, v]) => JSON.stringify(v) !== JSON.stringify(antes[c])));
+    if (!Object.keys(cambios).length) return onClose();
+    try {
+      await cambiar("", "PUT", { versionFicha: version ?? proyecto.versionFicha, ...cambios }, { avisa: false });
+    } catch (e) {
+      if (e.estado !== 409 || !e.message.startsWith("Otra persona")) throw e;
+      setVersion(null);
+      throw new Error("Otra persona modificó el proyecto mientras editabas. Si guardas de nuevo, solo se cambian los campos que tocaste.", { cause: e });
+    }
     avisar("Datos guardados.");
-    onClose();
+    return onClose();
   };
 
   return (

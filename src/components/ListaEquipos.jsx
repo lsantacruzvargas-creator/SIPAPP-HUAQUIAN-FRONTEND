@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { puedeVerActivos } from "../utils/activos";
 import { getUsuario } from "../utils/fetchAuth";
@@ -58,9 +59,10 @@ export default function ListaEquipos({ equipos, empresaId, planta, editable = tr
         <ConfirmacionAccion mensaje={`¿Quitar ${porQuitar.nombre}? ${alQuitar}`} textoConfirmar="Quitar"
           onCancelar={() => setPorQuitar(null)} onConfirmar={() => quitar(porQuitar)} />
       )}
-      {empresa && (
+      {/* Fuera del <form> que contenga la lista: Enter en su búsqueda lo enviaría. */}
+      {empresa && createPortal(
         <SelectorActivos empresa={empresa} planta={planta} elegidos={equipos.map((a) => a._id)} onClose={() => setEmpresa(null)}
-          onListo={(lista) => { setEmpresa(null); onCambio(lista); }} />
+          onListo={(lista) => { setEmpresa(null); onCambio(lista); }} />, document.body
       )}
     </div>
   );

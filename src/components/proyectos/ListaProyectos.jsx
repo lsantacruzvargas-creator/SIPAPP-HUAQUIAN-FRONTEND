@@ -86,7 +86,7 @@ export default function ListaProyectos({ proyectos, estado, params, filtrar, vol
             {ETAPAS.map((e) => <option key={e.clave} value={e.clave}>{e.nombre}</option>)}
           </select>
           {selector("responsable", "Responsable", opciones(todos.map((p) => p.responsable)))}
-          {casilla("mios", "Solo los míos")}
+          {!ROLES_TECNICO.includes(getUsuario()?.rol) && casilla("mios", "Solo los míos")}
           {estado === "activo" && casilla("atrasados", "Atrasados")}
           {filtrando && <button type="button" onClick={() => filtrar(Object.fromEntries(FILTROS.map((k) => [k, ""])))} className="text-sm text-blue-600 hover:underline">Quitar filtros</button>}
         </div>

@@ -1,20 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ErrorCarga from "../ErrorCarga";
 import { avisar } from "../../utils/avisar";
 import { formatearFechaHora } from "../../utils/fecha";
 import { api } from "../../utils/mantenimiento";
+import { useBorrador } from "../../utils/useBorrador";
 import { etapaDe } from "../../utils/proyectos";
 
 // `version`: cambia con cada cambio del proyecto, para traer lo que registró el sistema.
-export default function BitacoraProyecto({ id, version, nota, setNota }) {
+export default function BitacoraProyecto({ id, version }) {
+  const [nota, setNota] = useBorrador(`nota:${id}`);
+  const carga = useRef(0); // solo vale la última que se pidió
   const [eventos, setEventos] = useState(null);
   const [hayMas, setHayMas] = useState(false);
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(""); // nota | anteriores
   const [errorNota, setErrorNota] = useState("");
 
-  const cargar = useCallback(() => api(`/proyectos/${id}/bitacora`)
-    .then((d) => { setEventos(d.eventos); setHayMas(d.hayMas); setError(""); }).catch((e) => setError(e.message)), [id]);
+  const cargar = useCallback(() => {
+    const esta = ++carga.current;
+    return api(`/proyectos/${id}/bitacora`)
+      .then((d) => { if (esta === carga.current) { setEventos(d.eventos); setHayMas(d.hayMas); setError(""); } })
+      .catch((e) => { if (esta === carga.current) setError(e.message); });
+  }, [id]);
   useEffect(() => { cargar(); }, [cargar, version]);
 
   const anteriores = async () => {
@@ -33,9 +40,9 @@ export default function BitacoraProyecto({ id, version, nota, setNota }) {
     setOcupado("nota");
     setErrorNota("");
     try {
-      const evento = await api(`/proyectos/${id}/notas`, "POST", { texto: nota });
-      setEventos((prev) => [evento, ...(prev || [])]);
+      await api(`/proyectos/${id}/notas`, "POST", { texto: nota });
       setNota("");
+      await cargar();
     } catch (err) {
       setErrorNota(err.message);
     }

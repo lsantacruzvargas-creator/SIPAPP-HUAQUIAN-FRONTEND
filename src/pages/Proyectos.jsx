@@ -34,7 +34,7 @@ export default function Proyectos() {
     setParams(p, { replace: true });
   };
   const creado = (p) => {
-    avisar(`Se creó ${p.codigo}.`);
+    avisar(p.yaExistia ? `${p.codigo} ya se había creado en el intento anterior. Revisa sus datos: lo que cambiaste después no se guardó.` : `Se creó ${p.codigo}.`);
     navigate(`/proyectos/${p._id}`, { state: { volver: search } });
   };
 
@@ -51,7 +51,7 @@ export default function Proyectos() {
       </div>
       <nav aria-label="Estado de los proyectos" className="flex flex-wrap gap-x-6 gap-y-2 border-b border-gray-200">
         {Object.entries(ESTADOS).map(([k, n]) => (
-          <button key={k} type="button" onClick={() => filtrar({ estado: k === "activo" ? "" : k })} aria-current={k === estado ? "page" : undefined}
+          <button key={k} type="button" onClick={() => filtrar({ estado: k === "activo" ? "" : k, atrasados: "" })} aria-current={k === estado ? "page" : undefined}
             className={`pb-2.5 text-sm font-medium border-b-2 whitespace-nowrap ${k === estado ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
             {n}{lista.conteo[k] ? ` ${lista.conteo[k]}` : ""}
           </button>

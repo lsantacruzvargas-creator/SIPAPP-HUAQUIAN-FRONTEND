@@ -3,14 +3,15 @@ import { avisar } from "../../utils/avisar";
 import { formatearFecha } from "../../utils/fecha";
 import { fechaYMD } from "../../utils/mantenimiento";
 import { etapaDe, numeroEtapa } from "../../utils/proyectos";
+import { useBorrador } from "../../utils/useBorrador";
 import { Campo } from "../mantenimiento/Modal";
 import PasarEtapa from "./PasarEtapa";
 import SelectPersona from "./SelectPersona";
 import TareaProyecto from "./TareaProyecto";
 
-function AgregarTarea({ clave, cambiar }) {
-  const [abierto, setAbierto] = useState(false);
-  const [texto, setTexto] = useState("");
+function AgregarTarea({ proyectoId, clave, cambiar }) {
+  const [texto, setTexto] = useBorrador(`tarea:${proyectoId}:${clave}`);
+  const [abierto, setAbierto] = useState(!!texto);
   const [obligatoria, setObligatoria] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +36,7 @@ function AgregarTarea({ clave, cambiar }) {
       <input autoFocus required maxLength={300} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Tarea nueva" placeholder="Qué hay que hacer" className="input-field basis-full sm:basis-0 sm:grow" />
       <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={obligatoria} onChange={(e) => setObligatoria(e.target.checked)} /> Obligatoria</label>
       <button type="submit" disabled={guardando} className="btn-primary">{guardando ? "Guardando…" : "Agregar"}</button>
-      <button type="button" onClick={() => setAbierto(false)} className="btn-secondary">Cerrar</button>
+      <button type="button" onClick={() => { setTexto(""); setAbierto(false); }} className="btn-secondary">{texto ? "Cancelar" : "Cerrar"}</button>
       {error && <p role="alert" className="text-sm text-red-600 basis-full">{error}</p>}
     </form>
   );
@@ -98,7 +99,7 @@ export default function EtapaProyecto({ proyecto, clave, personas, cambiar, reca
           <TareaProyecto key={t._id} tarea={t} proyecto={proyecto} clave={clave} personas={personas} cambiar={cambiar} recargar={recargar} />
         ))}
       </ul>
-      {puede.tareas && <AgregarTarea clave={clave} cambiar={cambiar} />}
+      {puede.tareas && <AgregarTarea proyectoId={proyecto._id} clave={clave} cambiar={cambiar} />}
       {esActual && proyecto.estado === "activo" && <PasarEtapa proyecto={proyecto} cambiar={cambiar} onVer={onVer} onTab={onTab} />}
     </div>
   );

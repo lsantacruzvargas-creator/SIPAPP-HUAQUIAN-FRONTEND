@@ -9,11 +9,18 @@ import ModalMotivo from "./ModalMotivo";
 import SelectPersona from "./SelectPersona";
 
 function ModalTarea({ tarea, personas, cambiar, onClose }) {
-  const [f, setF] = useState({ texto: tarea.texto, responsable: tarea.responsable, fechaLimite: tarea.fechaLimite || "" });
+  const [inicial] = useState({ texto: tarea.texto, responsable: tarea.responsable, fechaLimite: tarea.fechaLimite || "" });
+  const [f, setF] = useState(inicial);
   const poner = (c) => setF((prev) => ({ ...prev, ...c }));
   return (
     <Modal titulo="Editar tarea" ancho="max-w-md" valores={f} onClose={onClose} onGuardar={async () => {
-      await cambiar(`/tareas/${tarea._id}`, "PATCH", { texto: f.texto, responsable: f.responsable?._id || null, fechaLimite: f.fechaLimite || null });
+      // Solo lo que se tocó: lo que otra persona cambió mientras tanto se respeta.
+      const cambios = {
+        ...(f.texto !== inicial.texto ? { texto: f.texto } : {}),
+        ...(f.responsable?._id !== inicial.responsable?._id ? { responsable: f.responsable?._id || null } : {}),
+        ...(f.fechaLimite !== inicial.fechaLimite ? { fechaLimite: f.fechaLimite || null } : {}),
+      };
+      if (Object.keys(cambios).length) await cambiar(`/tareas/${tarea._id}`, "PATCH", cambios);
       avisar("Tarea actualizada.");
       onClose();
     }}>

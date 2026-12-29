@@ -82,7 +82,7 @@ function Detalle({ id }) {
   const [proyecto, setProyecto] = useState(null);
   const [error, setError] = useState("");
   const [personas, setPersonas] = useState([]);
-  const [nota, setNota] = useState(""); // aquí, para no perderla al cambiar de pestaña
+  const [guardandoEquipos, setGuardandoEquipos] = useState(false);
 
   // Los cambios salen de uno en uno: cada respuesta trae el proyecto entero y una vieja no debe pisar a una nueva.
   const cola = useRef(Promise.resolve());
@@ -92,10 +92,10 @@ function Detalle({ id }) {
     return turno;
   }, []);
   const cargar = useCallback(() => enCola(() => api(`/proyectos/${id}`)).then(() => setError("")).catch((e) => setError(e.message)), [enCola, id]);
-  const cambiar = useCallback((ruta, method, body) => enCola(() => api(`/proyectos/${id}${ruta}`, method, body)).catch((e) => {
+  const cambiar = useCallback((ruta, method, body, { avisa = true } = {}) => enCola(() => api(`/proyectos/${id}${ruta}`, method, body)).catch((e) => {
     // Otra persona se adelantó, o cambió un permiso: se trae lo último y el mensaje dice qué pasó.
     // El aviso va fijo porque lo que estaba abierto puede desaparecer al traerlo.
-    if ([404, 409].includes(e.estado)) avisar(e.message, { error: true });
+    if (avisa && [404, 409].includes(e.estado)) avisar(e.message, { error: true });
     if ([403, 404, 409].includes(e.estado)) cargar();
     throw e;
   }), [enCola, cargar, id]);
@@ -125,12 +125,14 @@ function Detalle({ id }) {
   };
   const verEtapa = (clave) => ir({ tab: "", etapa: clave === proyecto.etapaActual ? "" : clave });
   const guardarEquipos = async (activos) => {
+    setGuardandoEquipos(true);
     try {
       await cambiar("", "PUT", { versionFicha: proyecto.versionFicha, activos: activos.map((a) => a._id) });
       avisar("Equipos actualizados.");
     } catch (e) {
       avisar(e.message, { error: true });
     }
+    setGuardandoEquipos(false);
   };
 
   return (
@@ -154,12 +156,13 @@ function Detalle({ id }) {
           <div className="max-w-2xl space-y-3">
             <p className="text-sm text-gray-600">Los equipos o lugares del árbol de activos donde se trabaja.</p>
             <ListaEquipos equipos={proyecto.activos.map((a) => ({ ...a, empresa: proyecto.empresa._id }))} empresaId={proyecto.empresa._id} planta={proyecto.plantaNombre} soloPlanta guardado
-              editable={proyecto.puede.editar} vacio="Todavía no se eligió ningún equipo." alQuitar="Dejará de estar en este proyecto; sigue en el árbol." onCambio={guardarEquipos} />
+              editable={proyecto.puede.editar && !guardandoEquipos} vacio="Todavía no se eligió ningún equipo." alQuitar="Dejará de estar en este proyecto; sigue en el árbol." onCambio={guardarEquipos} />
+            {guardandoEquipos && <p role="status" className="text-sm text-gray-500">Guardando…</p>}
           </div>
         )}
         {tab === "archivos" && <ArchivosProyecto proyecto={proyecto} etapaInicial={vista} cambiar={cambiar} recargar={cargar} />}
         {tab === "datos" && <DatosProyecto proyecto={proyecto} personas={personas} cambiar={cambiar} />}
-        {tab === "bitacora" && <BitacoraProyecto id={id} version={proyecto.updatedAt} nota={nota} setNota={setNota} />}
+        {tab === "bitacora" && <BitacoraProyecto id={id} version={proyecto.updatedAt} />}
       </section>
     </div>
   );
