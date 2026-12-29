@@ -6,6 +6,7 @@ import ArchivosProyecto from "../components/proyectos/ArchivosProyecto";
 import BitacoraProyecto from "../components/proyectos/BitacoraProyecto";
 import DatosProyecto from "../components/proyectos/DatosProyecto";
 import EtapaProyecto from "../components/proyectos/EtapaProyecto";
+import PruebasProyecto from "../components/proyectos/PruebasProyecto";
 import ModalMotivo from "../components/proyectos/ModalMotivo";
 import ServiciosProyecto from "../components/proyectos/ServiciosProyecto";
 import RecorridoEtapas from "../components/proyectos/RecorridoEtapas";
@@ -14,7 +15,7 @@ import { avisar } from "../utils/avisar";
 import { api, fechaYMD } from "../utils/mantenimiento";
 import { ESTADO_UNO, etapaDe, TIPOS } from "../utils/proyectos";
 
-const TABS = { etapa: "Etapa", servicios: "Servicios", equipos: "Equipos", archivos: "Archivos", datos: "Datos", bitacora: "Bitácora" };
+const TABS = { etapa: "Etapa", servicios: "Servicios", pruebas: "Pruebas e informe", equipos: "Equipos", archivos: "Archivos", datos: "Datos", bitacora: "Bitácora" };
 const CHIP = { activo: "bg-green-50 text-green-700", pausado: "bg-amber-50 text-amber-700", terminado: "bg-blue-50 text-blue-700", cancelado: "bg-gray-100 text-gray-600" };
 const ACCIONES = {
   pausar: { boton: "Pausar", estado: "pausado", titulo: "Pausar el proyecto", detalle: "Nadie podrá modificarlo hasta que se reanude. Las notas siguen abiertas.", hecho: "Proyecto pausado." },
@@ -162,6 +163,7 @@ function Detalle({ id }) {
           </div>
         )}
         {tab === "servicios" && <ServiciosProyecto proyecto={proyecto} cambiar={cambiar} recargar={cargar} />}
+        {tab === "pruebas" && <PruebasProyecto proyecto={proyecto} cambiar={cambiar} recargar={cargar} />}
         {tab === "archivos" && <ArchivosProyecto proyecto={proyecto} etapaInicial={vista} cambiar={cambiar} recargar={cargar} />}
         {tab === "datos" && <DatosProyecto proyecto={proyecto} personas={personas} cambiar={cambiar} />}
         {tab === "bitacora" && <BitacoraProyecto id={id} version={proyecto.updatedAt} />}

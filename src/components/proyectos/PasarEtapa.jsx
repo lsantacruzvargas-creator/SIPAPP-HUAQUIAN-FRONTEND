@@ -5,7 +5,7 @@ import { cuantos, ETAPAS, etapaDe, numeroEtapa } from "../../utils/proyectos";
 import ModalMotivo from "./ModalMotivo";
 
 // Dónde se resuelve cada condición; "comercial" es lo que ve un técnico, que no puede hacer nada con ella.
-const TAB_DE = { equipos: "equipos", conformidad: "archivos", cotizacion: "servicios", oc: "servicios", ots: "servicios" };
+const TAB_DE = { equipos: "equipos", conformidad: "archivos", cotizacion: "servicios", oc: "servicios", ots: "servicios", acta: "pruebas" };
 const irATarea = (id) => {
   const casilla = document.getElementById(`tarea-${id}`);
   casilla?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -21,6 +21,7 @@ export default function PasarEtapa({ proyecto, cambiar, onVer, onTab }) {
   const siguiente = ETAPAS[n + 1];
   const anterior = ETAPAS[n - 1];
   const verbo = siguiente ? `Pasar a ${siguiente.nombre}` : "Terminar el proyecto";
+  const tareaDe = (id) => proyecto.etapas[n].tareas.find((t) => t._id === id);
   const opcionales = proyecto.etapas[n].tareas.filter((t) => t.estado === "pendiente" && !t.obligatoria).length;
 
   const mover = async (ruta, body, aviso) => {
@@ -49,7 +50,7 @@ export default function PasarEtapa({ proyecto, cambiar, onVer, onTab }) {
             {pendientes.map((p) => (
               <li key={p.tarea || p.clave}>
                 {p.tarea || TAB_DE[p.clave]
-                  ? <button type="button" onClick={() => (p.tarea ? irATarea(p.tarea) : onTab(TAB_DE[p.clave]))} className="text-blue-600 hover:underline text-left">{p.texto}</button>
+                  ? <button type="button" onClick={() => (!p.tarea ? onTab(TAB_DE[p.clave]) : tareaDe(p.tarea)?.prueba ? onTab("pruebas") : irATarea(p.tarea))} className="text-blue-600 hover:underline text-left">{p.texto}</button>
                   : p.texto}
               </li>
             ))}

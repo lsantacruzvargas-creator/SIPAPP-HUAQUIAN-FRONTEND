@@ -33,7 +33,7 @@ function ModalTarea({ tarea, personas, cambiar, onClose }) {
   );
 }
 
-export default function TareaProyecto({ tarea, proyecto, clave, personas, cambiar, recargar }) {
+export default function TareaProyecto({ tarea, proyecto, clave, personas, cambiar, recargar, onTab }) {
   const [marcando, setMarcando] = useState(null); // lo que se ve mientras el servidor confirma
   const [nota, setNota] = useBorrador(`nota-tarea:${tarea._id}`);
   const [abierto, setAbierto] = useState(nota ? "adjuntar" : ""); // editar | no_aplica | quitar | adjuntar
@@ -79,6 +79,7 @@ export default function TareaProyecto({ tarea, proyecto, clave, personas, cambia
         <label htmlFor={id} className={`text-sm break-words ${noAplica ? "text-gray-500 line-through" : "text-gray-800"}`}>{tarea.texto}</label>
         {tarea.ayuda && <p className="text-xs text-gray-500">{tarea.ayuda}</p>}
         <p id={`${id}-datos`} className="text-xs text-gray-500 flex flex-wrap gap-x-3">
+          {tarea.prueba && estado === "pendiente" && <span>Se marca sola al cerrar la prueba conforme.</span>}
           {tarea.obligatoria && <span className="font-semibold text-gray-700">Obligatoria</span>}
           {estado === "hecha" && tarea.hechaEn && <span>Hecha por {tarea.hechaPor} el {formatearFecha(tarea.hechaEn)}</span>}
           {noAplica && <span>No aplica: {tarea.motivoNoAplica}</span>}
@@ -88,6 +89,7 @@ export default function TareaProyecto({ tarea, proyecto, clave, personas, cambia
         {archivos.length > 0 && <p className="text-xs flex flex-wrap gap-x-3 mt-1">{archivos.map((a) => <AbrirArchivo key={a._id} proyectoId={proyecto._id} archivo={a} />)}</p>}
         </div>
         <div className="flex flex-wrap gap-x-4 md:flex-nowrap md:shrink-0 md:self-start">
+          {tarea.prueba && !noAplica && accion("Ver prueba", () => onTab("pruebas"))}
           {puede.tareas && accion("Editar", () => setAbierto("editar"))}
           {puede.anotar && !noAplica && accion(abierto === "adjuntar" ? "Cerrar" : "Adjuntar", () => setAbierto(abierto === "adjuntar" ? "" : "adjuntar"))}
           {puede.tareas && estado === "pendiente" && (!tarea.obligatoria || puede.noAplicaObligatoria) && accion("No aplica", () => setAbierto("no_aplica"))}

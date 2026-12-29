@@ -96,9 +96,10 @@ export default function EtapaProyecto({ proyecto, clave, personas, cambiar, reca
       {etapa.tareas.length === 0 && <p className="text-sm text-gray-500">Esta etapa no tiene tareas.</p>}
       <ul className="divide-y divide-gray-100">
         {etapa.tareas.map((t) => (
-          <TareaProyecto key={t._id} tarea={t} proyecto={proyecto} clave={clave} personas={personas} cambiar={cambiar} recargar={recargar} />
+          <TareaProyecto key={t._id} tarea={t} proyecto={proyecto} clave={clave} personas={personas} cambiar={cambiar} recargar={recargar} onTab={onTab} />
         ))}
       </ul>
+      {clave === "cierre" && <button type="button" onClick={() => onTab("pruebas")} className="btn-secondary">Preparar el informe de cierre</button>}
       {puede.tareas && <AgregarTarea proyectoId={proyecto._id} clave={clave} cambiar={cambiar} />}
       {esActual && proyecto.estado === "activo" && <PasarEtapa proyecto={proyecto} cambiar={cambiar} onVer={onVer} onTab={onTab} />}
     </div>

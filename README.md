@@ -74,7 +74,7 @@ electron/        # main.cjs (proceso principal Electron), preload
 | `/facturacion-electronica`, `/facturacion-electronica/emitir` | Comprobantes de Pago Electrónicos (CPE: Factura/Boleta/Nota) vía hub SUNAT |
 | `/facturacion-electronica/guias`, `/guias/emitir` | Guías de Remisión Electrónica (GRE, tipo Remitente/Transportista) |
 | `/aprobaciones` | Aprobación de Informes Técnicos |
-| `/proyectos`, `/proyectos/:id`, `/proyectos/plantillas` | Proyectos de automatización por etapas. Lo que se puede hacer lo decide `proyecto.puede`, que envía el servidor. La pestaña Servicios enlaza cotizaciones y OT; las OC, facturas e informes aparecen solos. El rol `proyectos` ve ahí número y estado, sin montos, y no recibe cotizaciones, OC ni facturas en el resto del sistema (`utils/roles.js`) |
+| `/proyectos`, `/proyectos/:id`, `/proyectos/plantillas` | Proyectos de automatización por etapas. Lo que se puede hacer lo decide `proyecto.puede`, que envía el servidor. La pestaña "Pruebas e informe" registra las pruebas en taller y en planta punto por punto (se guardan solas, desde el celular) y genera en PDF el acta para firmar y el informe de cierre (`utils/proyectoPdf.js`), sin montos ni notas. La pestaña Servicios enlaza cotizaciones y OT; las OC, facturas e informes aparecen solos. El rol `proyectos` ve ahí número y estado, sin montos, y no recibe cotizaciones, OC ni facturas en el resto del sistema (`utils/roles.js`) |
 | `/requerimientos` | Requerimientos de material de una OT (atención: salida/devolución/rechazo) |
 | `/tipo-cambio` | Tipo de cambio PEN/USD compartido |
 | `/reportes` | Reportes agregados |

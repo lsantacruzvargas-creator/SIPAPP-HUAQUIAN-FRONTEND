@@ -1,6 +1,7 @@
 // Mismas etapas y grupos que Backend/src/utils/etapasProyecto.js y accesoProyectos.js. Dentro de un proyecto,
 // qué se puede hacer lo dice el servidor en `proyecto.puede`.
 import { fechaHoyLima } from "./fecha";
+import { fetchAuth, mensajeError } from "./fetchAuth";
 import { fechaYMD } from "./mantenimiento";
 import { ROLES_TECNICO } from "./roles";
 
@@ -23,8 +24,27 @@ export const TIPOS = {
 export const ESTADOS = { activo: "Activos", pausado: "Pausados", terminado: "Terminados", cancelado: "Cancelados" };
 export const ESTADO_UNO = { activo: "Activo", pausado: "Pausado", terminado: "Terminado", cancelado: "Cancelado" };
 export const CLASES = {
-  foto: "Foto", plano: "Plano", programa: "Programa", parametros: "Parámetros", manual: "Manual", conformidad: "Conformidad firmada", otro: "Otro",
+  foto: "Foto", plano: "Plano", programa: "Programa", parametros: "Parámetros", manual: "Manual", conformidad: "Conformidad firmada", acta: "Acta firmada", otro: "Otro",
 };
+// El acta se sube desde su prueba, para saber de cuál es.
+export const CLASES_ELEGIBLES = Object.entries(CLASES).filter(([k]) => k !== "acta");
+
+// Los archivos de proyectos no se piden por /uploads: salen de la ruta del proyecto, que revisa quién puede verlos.
+export async function bajarArchivo(proyectoId, archivoId) {
+  const res = await fetchAuth(`/proyectos/${proyectoId}/archivos/${archivoId}`).catch(() => null);
+  if (!res) throw new Error("Error de conexión con el servidor.");
+  if (!res.ok) throw new Error(await mensajeError(res, "No se pudo abrir el archivo."));
+  return res.blob();
+}
+
+export const PRUEBAS = {
+  FAT: { nombre: "Prueba en taller", sigla: "FAT", etapa: "taller", detalle: "Se hace antes de llevar el equipo a la planta." },
+  SAT: { nombre: "Prueba en planta", sigla: "SAT", etapa: "instalacion", detalle: "Se hace con el cliente, con el equipo ya instalado. Su acta firmada hace falta para pasar a Cierre." },
+};
+export const RESULTADOS = { conforme: "Conforme", no_conforme: "No conforme", no_aplica: "No aplica" };
+export const RESULTADO_PRUEBA = { conforme: "Conforme", observada: "Con observaciones" };
+// Las de una clase con su número, de la primera a la última.
+export const pruebasDe = (proyecto, clase) => proyecto.pruebas.filter((p) => p.clase === clase).map((p, i) => ({ ...p, numero: i + 1 }));
 
 export const ROLES_CREAN = ["admin", "jefatura", "proyectos", "coordinadora", "planner", "supervisor"];
 export const ROLES_PROYECTOS = [...ROLES_CREAN, "asistente", "facturacion", ...ROLES_TECNICO];

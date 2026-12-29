@@ -5,15 +5,11 @@ import { esImagen, extension, formatoTamano } from "../../utils/archivos";
 import { avisar } from "../../utils/avisar";
 import { comprimirFoto } from "../../utils/comprimirFoto";
 import { formatearFecha } from "../../utils/fecha";
-import { fetchAuth, getUsuario, mensajeError, uploadAuth } from "../../utils/fetchAuth";
-import { CLASES, cuantos, ETAPAS, etapaDe } from "../../utils/proyectos";
+import { getUsuario, mensajeError, uploadAuth } from "../../utils/fetchAuth";
+import { bajarArchivo, CLASES, CLASES_ELEGIBLES, cuantos, ETAPAS, etapaDe } from "../../utils/proyectos";
 
-// Los archivos de proyectos no se piden por /uploads: salen de la ruta del proyecto, que revisa quién puede verlos.
 async function abrir(proyectoId, archivo) {
-  const res = await fetchAuth(`/proyectos/${proyectoId}/archivos/${archivo._id}`).catch(() => null);
-  if (!res) throw new Error("Error de conexión con el servidor.");
-  if (!res.ok) throw new Error(await mensajeError(res, "No se pudo abrir el archivo."));
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await bajarArchivo(proyectoId, archivo._id));
   // Solo fotos y PDF se abren en pestaña (ver utils/archivos.js).
   // Si el navegador bloquea la pestaña (en el celular, cuando la descarga tarda), se descarga.
   const abierto = (esImagen(archivo.nombre) || extension(archivo.nombre) === "pdf") && window.open(url, "_blank");
@@ -31,8 +27,8 @@ export function AbrirArchivo({ proyectoId, archivo, className = "" }) {
   return <button type="button" onClick={pulsar} disabled={abriendo} className={`text-blue-600 hover:underline text-left break-words ${className}`}>{archivo.nombre}{abriendo && " (abriendo…)"}</button>;
 }
 
-// Los que no subieron quedan a la vista con su causa y se pueden reintentar.
-export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto", onEtapa, recargar }) {
+// Los que no subieron quedan a la vista con su causa y se pueden reintentar. Con `prueba` solo se sube su acta firmada.
+export function SubirArchivos({ proyectoId, etapa, tarea, prueba, claseInicial = prueba ? "acta" : "foto", onEtapa, recargar }) {
   const [clase, setClase] = useState(claseInicial);
   const [previa, setPrevia] = useState("");
   const [version, setVersion] = useState("");
@@ -50,7 +46,7 @@ export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto",
       setProgreso(`Subiendo ${i + 1} de ${lista.length}: ${archivo.name}`);
       const fd = new FormData();
       // Los textos van antes que el archivo: multer los lee en orden.
-      Object.entries({ clase: tipo, etapa, ...(tarea ? { tarea } : {}), version, conPrecios }).forEach(([k, v]) => fd.append(k, v));
+      Object.entries({ clase: tipo, etapa, ...(tarea ? { tarea } : {}), ...(prueba ? { prueba } : {}), version, conPrecios }).forEach(([k, v]) => fd.append(k, v));
       fd.append("archivo", comprimir && archivo.type.startsWith("image/") ? await comprimirFoto(archivo) : archivo);
       const res = await uploadAuth(`/proyectos/${proyectoId}/archivos`, fd).catch(() => null);
       if (!res?.ok) mal.push({ archivo, clase: tipo, comprimir, causa: res ? await mensajeError(res, "Error del servidor.") : "Error de conexión." });
@@ -61,7 +57,7 @@ export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto",
       avisar(subidos === 1 ? "Se subió 1 archivo." : `Se subieron ${subidos} archivos.`);
     }
     // La subida sigue aunque se cambie de pestaña: si algo falló, hay que decirlo donde esté la persona.
-    if (mal.length && !enPantalla.current) avisar(`No se subió: ${mal.map((x) => x.archivo.name).join(", ")}. ${mal[0].causa} Vuelve a elegirlo en Archivos.`, { error: true });
+    if (mal.length && !enPantalla.current) avisar(`No se subió: ${mal.map((x) => x.archivo.name).join(", ")}. ${mal[0].causa} Vuelve a elegirlo en ${prueba ? "Pruebas" : "Archivos"}.`, { error: true });
     if (!mal.length) { setVersion(""); setConPrecios(false); }
     setFallidos(mal);
     setProgreso("");
@@ -85,22 +81,26 @@ export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto",
   return (
     <div className="space-y-3 rounded-lg bg-gray-50 p-3 mt-2">
       <div className="flex flex-wrap items-end gap-3">
-        <Campo label="Tipo">
-          <select value={clase} onChange={(e) => elegirClase(e.target.value)} className="input-field">{Object.entries(CLASES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-        </Campo>
+        {!prueba && (
+          <Campo label="Tipo">
+            <select value={clase} onChange={(e) => elegirClase(e.target.value)} className="input-field">{CLASES_ELEGIBLES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          </Campo>
+        )}
         {onEtapa && (
           <Campo label="Etapa">
             <select value={etapa} onChange={(e) => onEtapa(e.target.value)} className="input-field">{ETAPAS.map((e) => <option key={e.clave} value={e.clave}>{e.nombre}</option>)}</select>
           </Campo>
         )}
-        {clase !== "foto" && <Campo label="Versión (opcional)"><input maxLength={40} value={version} onChange={(e) => setVersion(e.target.value)} className="input-field" /></Campo>}
-        {boton(clase === "foto" ? "Elegir fotos" : "Elegir archivos", clase === "foto", { multiple: true, ...(clase === "foto" ? { accept: "image/*" } : {}) }, "btn-primary")}
+        {clase !== "foto" && !prueba && <Campo label="Versión (opcional)"><input maxLength={40} value={version} onChange={(e) => setVersion(e.target.value)} className="input-field" /></Campo>}
+        {boton(prueba ? "Subir acta firmada" : clase === "foto" ? "Elegir fotos" : "Elegir archivos", clase === "foto", { multiple: true, ...(prueba ? { accept: "image/*,application/pdf" } : clase === "foto" ? { accept: "image/*" } : {}) }, prueba ? "btn-secondary" : "btn-primary")}
         {boton("Tomar foto", true, { accept: "image/*", capture: "environment" }, "btn-secondary md:hidden")}
       </div>
-      <label className="flex items-start gap-2 text-sm text-gray-700">
-        <input type="checkbox" checked={conPrecios} onChange={(e) => setConPrecios(e.target.checked)} className="mt-0.5" />
-        <span>Tiene precios. Solo lo verán Jefatura, Facturación, los administradores y quien lo sube.</span>
-      </label>
+      {!prueba && (
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={conPrecios} onChange={(e) => setConPrecios(e.target.checked)} className="mt-0.5" />
+          <span>Tiene precios. Solo lo verán Jefatura, Facturación, los administradores y quien lo sube.</span>
+        </label>
+      )}
       <p className="text-xs text-gray-500">Se suben al elegirlos. Hasta 50 MB por archivo.</p>
       {progreso && <p role="status" className="text-sm text-gray-700 break-words">{progreso}</p>}
       {fallidos.length > 0 && (
