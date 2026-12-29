@@ -4,7 +4,7 @@ import { nombreEmpresa } from "../utils/activos";
 import TablaScroll from "../components/TablaScroll";
 import ErrorCarga from "../components/ErrorCarga";
 
-const ROLES = ["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "almacenero", "asistente", "supervisor", "jefatura", "facturacion", "planner", "coordinadora", "cliente"];
+const ROLES = ["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "almacenero", "asistente", "supervisor", "jefatura", "facturacion", "planner", "coordinadora", "proyectos", "cliente"];
 // "asistente" es el valor de rol real (DB/JWT/permisos) — solo se renombra
 // la etiqueta visible a "Administración", nunca el valor almacenado.
 const ROL_LABEL = { asistente: "Administración", tecnico_prueba: "Técnico de Prueba", tecnico_intervencion: "Técnico de Intervención", cliente: "Cliente" };
@@ -22,6 +22,7 @@ const badgeRol = (rol) => {
   if (rol === "facturacion") return "bg-emerald-50 text-emerald-700";
   if (rol === "planner")     return "bg-fuchsia-50 text-fuchsia-700";
   if (rol === "coordinadora") return "bg-rose-50 text-rose-700";
+  if (rol === "proyectos")   return "bg-cyan-50 text-cyan-700";
   if (rol === "cliente")     return "bg-blue-50 text-blue-700";
   return "bg-gray-100 text-gray-500";
 };

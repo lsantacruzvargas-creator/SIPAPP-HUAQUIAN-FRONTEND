@@ -30,7 +30,7 @@ export const CLASES_ARCHIVO = {
 export const visibleParaCliente = (archivo) => archivo.visibleCliente ?? archivo.clase === "manual";
 export const CONTADORES = { horas: "Horas de operación", ciclos: "Ciclos", km: "Kilómetros" };
 
-const ROLES_EDITAN = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente"];
+const ROLES_EDITAN = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos"];
 const ROLES_ELIMINAN = ["admin", "jefatura", "coordinadora"];
 export const puedeVerActivos = (rol) => ROLES_EDITAN.includes(rol) || String(rol).startsWith("tecnico");
 export const puedeEditarActivos = (rol) => ROLES_EDITAN.includes(rol);

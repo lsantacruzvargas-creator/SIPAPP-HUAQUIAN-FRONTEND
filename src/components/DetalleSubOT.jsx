@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
+import { sinComercial } from "../utils/roles";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import ModalSeleccionarTipoInforme from "./ModalSeleccionarTipoInforme";
 import FormInformeTecnico from "./FormInformeTecnico";
@@ -60,7 +61,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
     equipoSerie:            inicial.equipoSerie             || "",
   });
   const rolActual = getUsuario()?.rol;
-  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora"].includes(rolActual);
+  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora", "proyectos"].includes(rolActual);
   // Anular un documento queda reservado a Admin y Jefatura — Facturación ya
   // no puede. Desanular y cerrar/abrir la cadena a mano son exclusivos de admin.
   const puedeAnular = ["admin", "jefatura"].includes(rolActual);
@@ -81,8 +82,8 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   // Un informe ya aprobado no lo edita nadie — hay que desaprobarlo primero
   // (checkbox de arriba) para poder corregirlo.
   const puedeEditarInformeAprobado = false;
-  // Tabla de Servicios Externos: la ven todos los roles menos técnico.
-  const puedeVerServicios = !esTecnico;
+  // Tabla de Servicios Externos: lleva costos.
+  const puedeVerServicios = !sinComercial(rolActual);
   const bloqueada = bloqueadoPorPago(ot, rolActual);
   // Con la OT o el informe pagados solo Jefatura lo corrige, aunque esté aprobado (backend: PUT /informes-tecnicos/:id).
   const puedeModificarInforme = (inf) => !inf.anulado && ((inf.bloqueadoPorPago ?? ot.bloqueadoPorPago)

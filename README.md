@@ -74,6 +74,7 @@ electron/        # main.cjs (proceso principal Electron), preload
 | `/facturacion-electronica`, `/facturacion-electronica/emitir` | Comprobantes de Pago Electrónicos (CPE: Factura/Boleta/Nota) vía hub SUNAT |
 | `/facturacion-electronica/guias`, `/guias/emitir` | Guías de Remisión Electrónica (GRE, tipo Remitente/Transportista) |
 | `/aprobaciones` | Aprobación de Informes Técnicos |
+| `/proyectos`, `/proyectos/:id`, `/proyectos/plantillas` | Proyectos de automatización por etapas. Lo que se puede hacer lo decide `proyecto.puede`, que envía el servidor. El rol `proyectos` no recibe cotizaciones, OC, facturas ni montos (`utils/roles.js`) |
 | `/requerimientos` | Requerimientos de material de una OT (atención: salida/devolución/rechazo) |
 | `/tipo-cambio` | Tipo de cambio PEN/USD compartido |
 | `/reportes` | Reportes agregados |

@@ -23,6 +23,7 @@ import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import { exportarInformeTecnicoExcel, exportarInformesTecnicosExcelCombinado } from "../utils/informeTecnicoExcel";
 import { tipoInformePorValor } from "../utils/informesTecnicos";
+import { sinComercial } from "../utils/roles";
 import { exportarInformeBloquesPdf, exportarInformesBloquesPdfCombinado } from "../utils/informeBloquesPdf";
 import {
   FlujoNegocio, TarjetaRelacion, Chip, ParteConsolidada,
@@ -90,17 +91,18 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   // Supervisor edita los campos de la OT y los Informes Técnicos, pero no
   // puede anularla. Igual que técnico, supervisor no ve el resto de la
   // cadena (Cotización/OC/Factura).
-  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora"].includes(rolActual);
+  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora", "proyectos"].includes(rolActual);
   // Mismos roles que crean una OT (puedeCrear en el backend).
-  const puedeDuplicar = ["admin", "asistente", "supervisor", "planner", "jefatura", "coordinadora"].includes(rolActual);
+  const puedeDuplicar = ["admin", "asistente", "supervisor", "planner", "jefatura", "coordinadora", "proyectos"].includes(rolActual);
   // Anular un documento queda reservado a Admin y Jefatura — Facturación ya
   // no puede. Desanular y cerrar/abrir la cadena a mano son exclusivos de admin.
   const puedeAnular = ["admin", "jefatura"].includes(rolActual);
   const esAdmin = rolActual === "admin";
   const esTecnico = ["tecnico", "tecnico_prueba", "tecnico_intervencion"].includes(rolActual);
-  const esVistaLimitada = esTecnico || ["supervisor", "planner"].includes(rolActual);
-  // Tabla de Servicios Externos: la ven todos los roles menos técnico.
-  const puedeVerServicios = !esTecnico;
+  const sinDocumentos = sinComercial(rolActual);
+  const esVistaLimitada = sinDocumentos || ["supervisor", "planner"].includes(rolActual);
+  // Tabla de Servicios Externos: lleva costos.
+  const puedeVerServicios = !sinDocumentos;
   // Mismo criterio que DetalleCotizacion.jsx/ModalNuevaCotizacion.jsx —
   // Planner puede ver el card de Cotización (ver más abajo) pero nunca su monto.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(rolActual);
@@ -177,9 +179,9 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
 
   const cargarRelaciones = () => {
     Promise.all([
-      esTecnico ? [] : fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
-      esTecnico ? [] : fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
-      esTecnico ? [] : fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
     ]).then(([cots, ocs, facts]) => {
       const cotId = ot.cotizacion?._id || ot.cotizacion;
       const cotResuelta =
@@ -558,7 +560,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     { tipo: "informe", activo: informes.length > 0, codigo: informes.length > 1 ? `${informes.length} informes` : informes[0]?.codigo },
     { tipo: "oc", activo: !!oc, codigo: oc?.codigo },
     { tipo: "factura", activo: !!factura, codigo: factura?.codigo },
-  ].filter((p) => !esTecnico || ["ot", "informe"].includes(p.tipo)); // el resto no les llega del servidor
+  ].filter((p) => !sinDocumentos || ["ot", "informe"].includes(p.tipo)); // el resto no les llega del servidor
 
   return (
     <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
