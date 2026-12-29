@@ -60,6 +60,10 @@ export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto",
     setFallidos(mal);
     setProgreso("");
   };
+  const elegirClase = (nueva) => {
+    setClase(nueva);
+    if (nueva === "conformidad") onEtapa?.("cierre"); // es la que pide la etapa de cierre
+  };
   const elegir = (tipo) => (e) => {
     const lista = Array.from(e.target.files).map((archivo) => ({ archivo, clase: tipo }));
     e.target.value = "";
@@ -75,7 +79,7 @@ export function SubirArchivos({ proyectoId, etapa, tarea, claseInicial = "foto",
     <div className="space-y-3 rounded-lg bg-gray-50 p-3 mt-2">
       <div className="flex flex-wrap items-end gap-3">
         <Campo label="Tipo">
-          <select value={clase} onChange={(e) => setClase(e.target.value)} className="input-field">{Object.entries(CLASES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          <select value={clase} onChange={(e) => elegirClase(e.target.value)} className="input-field">{Object.entries(CLASES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         </Campo>
         {onEtapa && (
           <Campo label="Etapa">

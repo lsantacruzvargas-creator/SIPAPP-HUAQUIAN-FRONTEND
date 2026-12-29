@@ -64,6 +64,8 @@ export default function TareaProyecto({ tarea, proyecto, clave, personas, cambia
       <input id={id} type="checkbox" checked={estado === "hecha"} disabled={!tarea.marcable || noAplica || !!marcando} onChange={(e) => marcar(e.target.checked ? "hecha" : "pendiente")}
         aria-describedby={`${id}-datos`} className="w-5 h-5 mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
+        <div className="md:flex md:justify-between md:gap-6">
+        <div className="min-w-0">
         <label htmlFor={id} className={`text-sm break-words ${noAplica ? "text-gray-500 line-through" : "text-gray-800"}`}>{tarea.texto}</label>
         {tarea.ayuda && <p className="text-xs text-gray-500">{tarea.ayuda}</p>}
         <p id={`${id}-datos`} className="text-xs text-gray-500 flex flex-wrap gap-x-3">
@@ -74,12 +76,14 @@ export default function TareaProyecto({ tarea, proyecto, clave, personas, cambia
           {limite && <span className={limite.atrasada ? "font-semibold text-red-600" : ""}>{limite.texto}</span>}
         </p>
         {archivos.length > 0 && <p className="text-xs flex flex-wrap gap-x-3 mt-1">{archivos.map((a) => <AbrirArchivo key={a._id} proyectoId={proyecto._id} archivo={a} />)}</p>}
-        <div className="flex flex-wrap gap-x-4">
+        </div>
+        <div className="flex flex-wrap gap-x-4 md:flex-nowrap md:shrink-0 md:self-start">
           {puede.tareas && accion("Editar", () => setAbierto("editar"))}
           {puede.archivos && !noAplica && accion(abierto === "adjuntar" ? "Cerrar" : "Adjuntar", () => setAbierto(abierto === "adjuntar" ? "" : "adjuntar"))}
           {puede.tareas && estado === "pendiente" && (!tarea.obligatoria || puede.noAplicaObligatoria) && accion("No aplica", () => setAbierto("no_aplica"))}
           {puede.tareas && noAplica && accion("Sí aplica", () => marcar("pendiente"))}
           {puede.tareas && !tarea.obligatoria && accion("Quitar", () => { setError(""); setAbierto("quitar"); })}
+        </div>
         </div>
         {abierto === "adjuntar" && <SubirArchivos proyectoId={proyecto._id} etapa={clave} tarea={tarea._id} recargar={recargar} />}
       </div>

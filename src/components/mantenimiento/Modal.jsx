@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCambios, useDescartar } from "../../utils/useDescartar";
 
 export const Campo = ({ label, ayuda, ancho = "", children }) => (
@@ -14,6 +14,8 @@ export default function Modal({ titulo, detalle, ancho = "max-w-2xl", textoGuard
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const { cerrar, dialogo, ventana } = useDescartar(useCambios(valores), onClose);
+  // Sin un campo con autoFocus, el foco se queda en el botón de atrás y Esc no llega aquí.
+  useEffect(() => { if (!ventana.current.contains(document.activeElement)) ventana.current.focus(); }, [ventana]);
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -29,7 +31,7 @@ export default function Modal({ titulo, detalle, ancho = "max-w-2xl", textoGuard
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={titulo} ref={ventana}
+    <div tabIndex={-1} className="outline-none fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={titulo} ref={ventana}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } }}>
       <form onSubmit={enviar} className={`bg-white rounded-2xl shadow-2xl w-full ${ancho} flex flex-col max-h-[90vh]`}>
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-100">

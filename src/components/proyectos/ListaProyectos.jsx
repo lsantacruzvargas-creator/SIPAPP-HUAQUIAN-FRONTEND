@@ -64,7 +64,7 @@ export default function ListaProyectos({ proyectos, estado, params, filtrar, vol
   const filtrando = FILTROS.some((k) => f[k]);
 
   const selector = (clave, etiqueta, lista) => (
-    <select aria-label={etiqueta} value={f[clave]} onChange={(e) => filtrar({ [clave]: e.target.value })} className="input-field sm:w-auto sm:max-w-56">
+    <select aria-label={etiqueta} value={f[clave]} onChange={(e) => filtrar({ [clave]: e.target.value })} className="input-field max-sm:w-[calc(50%-0.375rem)] sm:w-auto sm:max-w-56">
       <option value="">{etiqueta}: todos</option>
       {lista.map((x) => <option key={x._id} value={x._id}>{x.nombre}</option>)}
     </select>
@@ -81,7 +81,7 @@ export default function ListaProyectos({ proyectos, estado, params, filtrar, vol
         <div className="flex flex-wrap items-center gap-3">
           <input value={f.q} onChange={(e) => filtrar({ q: e.target.value })} aria-label="Buscar proyecto" placeholder="Buscar por código, título, cliente o equipo" className="input-field sm:max-w-sm" />
           {selector("cliente", "Cliente", opciones(todos.map((p) => p.empresa)))}
-          <select aria-label="Etapa" value={f.etapa} onChange={(e) => filtrar({ etapa: e.target.value })} className="input-field sm:w-auto">
+          <select aria-label="Etapa" value={f.etapa} onChange={(e) => filtrar({ etapa: e.target.value })} className="input-field max-sm:w-[calc(50%-0.375rem)] sm:w-auto">
             <option value="">Etapa: todas</option>
             {ETAPAS.map((e) => <option key={e.clave} value={e.clave}>{e.nombre}</option>)}
           </select>

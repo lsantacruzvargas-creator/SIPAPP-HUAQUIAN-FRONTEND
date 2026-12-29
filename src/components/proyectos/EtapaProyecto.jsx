@@ -78,7 +78,7 @@ export default function EtapaProyecto({ proyecto, clave, personas, cambiar, reca
         <div>
           <h2 className="text-lg font-semibold text-gray-800">{etapaDe(clave).nombre}</h2>
           <p className="text-sm text-gray-500">{situacion}{!puede.editar && plan && `. ${plan}`}</p>
-          {!esActual && (
+          {!esActual && proyecto.estado !== "terminado" && (
             <p className="text-sm text-gray-600 mt-1">El proyecto está en {etapaDe(proyecto.etapaActual).nombre}.{" "}
               <button type="button" onClick={() => onVer(proyecto.etapaActual)} className="text-blue-600 hover:underline">Ver la etapa actual</button>
             </p>

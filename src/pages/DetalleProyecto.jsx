@@ -94,6 +94,8 @@ function Detalle({ id }) {
   const cargar = useCallback(() => enCola(() => api(`/proyectos/${id}`)).then(() => setError("")).catch((e) => setError(e.message)), [enCola, id]);
   const cambiar = useCallback((ruta, method, body) => enCola(() => api(`/proyectos/${id}${ruta}`, method, body)).catch((e) => {
     // Otra persona se adelantó, o cambió un permiso: se trae lo último y el mensaje dice qué pasó.
+    // El aviso va fijo porque lo que estaba abierto puede desaparecer al traerlo.
+    if ([404, 409].includes(e.estado)) avisar(e.message, { error: true });
     if ([403, 404, 409].includes(e.estado)) cargar();
     throw e;
   }), [enCola, cargar, id]);

@@ -31,8 +31,8 @@ export default function RecorridoEtapas({ etapas, actual, terminado, vista, onVe
               {i > 0 && <span aria-hidden="true" className={`absolute top-[22px] right-1/2 w-full h-0.5 ${estado === "falta" ? "bg-gray-300" : "bg-green-600"}`} />}
               <button type="button" onClick={() => onVer(e.clave)} aria-current={mirando ? "true" : undefined}
                 aria-label={`${e.nombre}, ${TEXTO[estado]}${faltan ? `, ${cuantos(faltan, "tarea pendiente", "tareas pendientes")}` : ""}`}
-                className={`relative w-full flex flex-col items-center gap-1 px-1 py-2 rounded-lg ${mirando ? "bg-blue-50" : "hover:bg-gray-50"}`}>
-                <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold ${COLOR[estado]}`}>{estado === "hecha" ? "✓" : i + 1}</span>
+                className={`w-full flex flex-col items-center gap-1 px-1 py-2 rounded-lg ${mirando ? "bg-blue-50" : "hover:bg-gray-50"}`}>
+                <span className={`relative z-10 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold ${COLOR[estado]}`}>{estado === "hecha" ? "✓" : i + 1}</span>
                 <span className={`hidden md:block text-xs text-center ${mirando ? "font-semibold text-blue-800" : "text-gray-600"}`}>{e.corto}</span>
               </button>
             </li>
