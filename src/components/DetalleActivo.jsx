@@ -1,34 +1,75 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchAuth, uploadAuth, mensajeError, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha, formatearFechaHora, fechaHoyLima } from "../utils/fecha";
 import { abrirODescargar, extension, formatoTamano } from "../utils/archivos";
 import {
   TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, puedeEditarActivos, puedeEliminarEnActivos,
 } from "../utils/activos";
+import { api, cuandoToca, frecuencia } from "../utils/mantenimiento";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import PromptAccion from "./PromptAccion";
 
-const TABS = { historial: "Historial", contadores: "Contadores", archivos: "Archivos" };
+const TABS = { historial: "Historial", planes: "Planes", contadores: "Contadores", archivos: "Archivos" };
 const NOMBRE_MOVIMIENTO = { traslado: "Traslado", baja: "Baja", alta: "Vuelta al servicio" };
 const numero = (v) => Number(v).toLocaleString("en-US");
 
-function Historial({ activo }) {
+// Una orden aparece una vez, con la fecha del hecho más reciente: su cierre o su creación.
+const eventoOrden = (o, activo) => {
+  const cierre = o.mantenimiento?.cierre;
+  const deOtros = o.activos.filter((a) => a._id !== activo._id);
+  return {
+    id: o._id, fecha: cierre?.fecha || o.createdAt, orden: o,
+    titulo: o.titulo, chip: o.anulado ? "Anulada" : cierre ? "Hecho" : o.origen === "preventivo" ? `Preventiva, ${o.estado}` : o.estadoGeneral,
+    detalle: [deOtros.length > 0 && `En ${deOtros.map((a) => a.nombre).join(", ")}`, cierre?.observacion].filter(Boolean).join(". "),
+    usuario: cierre?.usuario,
+  };
+};
+
+function Historial({ activo, ordenes }) {
   const eventos = [
-    ...[...activo.movimientos].reverse().map((m) => ({
-      id: m._id, titulo: NOMBRE_MOVIMIENTO[m.accion], detalle: [m.detalle, m.motivo && `Motivo: ${m.motivo}`].filter(Boolean).join(". "),
-      pie: `${formatearFechaHora(m.fecha, { dateStyle: "short", timeStyle: "short" })}${m.usuario ? `, ${m.usuario}` : ""}`,
+    ...(ordenes || []).map((o) => eventoOrden(o, activo)),
+    ...activo.movimientos.map((m) => ({
+      id: m._id, fecha: m.fecha, titulo: NOMBRE_MOVIMIENTO[m.accion], usuario: m.usuario,
+      detalle: [m.detalle, m.motivo && `Motivo: ${m.motivo}`].filter(Boolean).join(". "),
     })),
-    { id: "registro", titulo: "Registro en el sistema", detalle: "", pie: formatearFechaHora(activo.createdAt, { dateStyle: "short", timeStyle: "short" }) },
-  ];
+    { id: "registro", fecha: activo.createdAt, titulo: "Registro en el sistema", detalle: "" },
+  ].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   return (
     <ul className="divide-y divide-gray-100">
+      {!ordenes && <li className="py-3 text-sm text-gray-500">Cargando las órdenes de trabajo…</li>}
       {eventos.map((e) => (
         <li key={e.id} className="py-3">
-          <p className="text-sm font-medium text-gray-800">{e.titulo}</p>
+          <p className="text-sm font-medium text-gray-800">
+            {e.orden && <Link to={`/ordenes-trabajo?ot=${e.id}`} className="text-blue-700 hover:underline mr-2">{e.orden.numeroOT || e.orden.codigo}</Link>}
+            {e.titulo}
+            {e.chip && <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${e.orden.anulado ? "bg-red-50 text-red-700" : e.chip === "Hecho" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"}`}>{e.chip}</span>}
+          </p>
           {e.detalle && <p className="text-sm text-gray-600">{e.detalle}</p>}
-          <p className="text-xs text-gray-500 mt-0.5">{e.pie}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{formatearFechaHora(e.fecha, { dateStyle: "short", timeStyle: "short" })}{e.usuario ? `, ${e.usuario}` : ""}</p>
         </li>
       ))}
+    </ul>
+  );
+}
+
+function Planes({ activo, planes, puedeAbrir }) {
+  if (!planes) return <p className="text-sm text-gray-500 py-3">Cargando…</p>;
+  if (!planes.length) return <p className="text-sm text-gray-500 py-3">No está en ningún plan preventivo.</p>;
+  return (
+    <ul className="divide-y divide-gray-100">
+      {planes.map((p) => {
+        const otros = p.activos.filter((a) => a._id !== activo._id);
+        return (
+          <li key={p._id} className="py-3">
+            <p className="text-sm font-medium text-gray-800">
+              {puedeAbrir ? <Link to={`/mantenimiento/planes?plan=${p._id}`} className="text-blue-700 hover:underline">{p.codigo}</Link> : p.codigo} {p.nombre}
+            </p>
+            <p className="text-sm text-gray-600">{p.paquetes.map((q) => `${q.nombre ? `${q.nombre}: ` : ""}${frecuencia(q)}`).join(". ")}{otros.length > 0 && `. Para ${otros.map((a) => a.nombre).join(", ")}`}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{p.activo ? `Próximo: ${cuandoToca(p.proximo, p.paquetes[0].unidad)}` : "Plan desactivado"}</p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -201,11 +242,18 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
   const [accion, setAccion] = useState(null); // baja | alta | eliminar
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
+  const [mant, setMant] = useState(null); // { planes, ordenes } del activo y de lo que contiene
   const rol = getUsuario()?.rol;
   const editar = puedeEditarActivos(rol);
   const eliminar = puedeEliminarEnActivos(rol);
   const tabs = Object.keys(TABS).filter((t) => t !== "contadores" || activo.tipo !== "nave");
-  const sinHistorial = !activo.archivos.length && !activo.contadores.length && !activo.movimientos.length;
+  const lecturas = activo.contadores.reduce((n, c) => n + c.lecturas.length, 0); // una lectura puede crear una OT
+  useEffect(() => {
+    let vigente = true;
+    api(`/activos/${activo._id}/mantenimiento`).then((d) => { if (vigente) setMant(d); }).catch((e) => { if (vigente) setError(e.message); });
+    return () => { vigente = false; };
+  }, [activo._id, lecturas]);
+  const sinHistorial = mant?.ordenes.length === 0 && mant.planes.length === 0 && !activo.archivos.length && !activo.contadores.length && !activo.movimientos.length;
 
   const enviar = async (ruta, method, body, listo) => {
     setProcesando(true);
@@ -274,15 +322,16 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
       </section>
 
       <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-        <div className="flex gap-6 border-b border-gray-100 mb-3">
+        <div className="flex gap-6 border-b border-gray-100 mb-3 overflow-x-auto">
           {tabs.map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
-              className={`pb-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === t ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+              className={`pb-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === t ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
               {TABS[t]}{t === "archivos" && activo.archivos.length > 0 ? ` (${activo.archivos.length})` : ""}
             </button>
           ))}
         </div>
-        {tab === "historial" && <Historial activo={activo} />}
+        {tab === "historial" && <Historial activo={activo} ordenes={mant?.ordenes} />}
+        {tab === "planes" && <Planes activo={activo} planes={mant?.planes} puedeAbrir={editar} />}
         {tab === "contadores" && <Contadores activo={activo} onCambio={onCambio} />}
         {tab === "archivos" && <Archivos activo={activo} puedeSubir={editar} puedeEliminar={eliminar} onCambio={onCambio} />}
       </section>

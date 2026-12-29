@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import DosLineas from "../components/DosLineas";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
@@ -12,7 +13,7 @@ import { usePaginacion } from "../utils/usePaginacion";
 import { DotChip, badgeOT, dotOT, badgeInformes, dotInformes, badgeGeneral, dotGeneral, ESTADOS_SERVICIO } from "../components/detalleShared";
 import * as XLSX from "xlsx";
 
-const FILTROS_VACIO = { empresa: "", planta: "", busqueda: "", estadoInformes: "", fechaDesde: "", fechaHasta: "" };
+const FILTROS_VACIO = { empresa: "", planta: "", busqueda: "", estadoInformes: "", origen: "", fechaDesde: "", fechaHasta: "" };
 
 const SORTS = [
   { valor: "fecha",             label: "Más reciente" },
@@ -154,6 +155,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                   >
                     <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       {o.numeroOT || <span className="text-gray-300 font-sans">—</span>}
+                      {o.origen === "preventivo" && <span className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 uppercase">Preventiva</span>}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
@@ -267,6 +269,7 @@ export default function ListaOrdenesTrabajo() {
   const [filtros, setFiltros] = useState(FILTROS_VACIO);
   const [sortBy, setSortBy] = useState("numeroOT");
   const [seleccionada, setSeleccionada] = useState(null);
+  const [params, setParams] = useSearchParams();
   const [crearOTOpen, setCrearOTOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   // Filtro de grupo: qué bloque de tablas se muestra — Prueba, Intervención,
@@ -300,6 +303,11 @@ export default function ListaOrdenesTrabajo() {
     });
 
   useEffect(() => { cargar(); }, []);
+
+  // ?ot=id abre esa orden: así enlazan aquí los planes y el historial de un activo.
+  const enlazada = params.get("ot") && ordenes.find((o) => o._id === params.get("ot"));
+  const abierta = seleccionada || enlazada;
+  const cerrarDetalle = () => { setSeleccionada(null); if (params.has("ot")) setParams({}, { replace: true }); cargar(); };
 
   // Las sub-OTs (ordenPadre != null) no aparecen como filas propias en
   // `ordenes` — se agrupan bajo `subOTs` de su padre y TablaOTs las renderiza
@@ -363,6 +371,7 @@ export default function ListaOrdenesTrabajo() {
     return (
       (!filtros.empresa || o.empresa?._id === filtros.empresa) &&
       (!filtros.planta || o.planta === filtros.planta) &&
+      (!filtros.origen || (o.origen || "servicio") === filtros.origen) &&
       (!filtros.estadoInformes || o.estadoInformes === filtros.estadoInformes) &&
       dentroDeRangoFecha(o.fechaRecibida, filtros.fechaDesde, filtros.fechaHasta) &&
       (!q ||
@@ -378,6 +387,8 @@ export default function ListaOrdenesTrabajo() {
   });
 
   filtradas.sort((a, b) => {
+    // Las preventivas tienen su propia serie (PM-0001): van después de las de servicio.
+    if (sortBy === "numeroOT" && (a.origen === "preventivo") !== (b.origen === "preventivo")) return a.origen === "preventivo" ? 1 : -1;
     if (sortBy === "numeroOT") return compararTexto(a.numeroOT, b.numeroOT);
     if (sortBy === "numeroCotizacion") return compararTexto(a.cotizacion?.numeroCotizacion, b.cotizacion?.numeroCotizacion);
     // Descendente: más días esperando primero — sin fechaRecibida (null) va
@@ -641,6 +652,12 @@ export default function ListaOrdenesTrabajo() {
           ))}
         </select>
 
+        <select name="origen" value={filtros.origen} onChange={handleFiltro} aria-label="Origen" className={`${SELECT} ${ANCHO_FILTRO}`}>
+          <option value="">Todo origen</option>
+          <option value="servicio">Servicio</option>
+          <option value="preventivo">Preventivo</option>
+        </select>
+
         {esVistaSimplificada && (
           <select value={filtroEstadoPlanner} onChange={(e) => setFiltroEstadoPlanner(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
             <option value="todos">Todo estado de servicio</option>
@@ -858,11 +875,11 @@ export default function ListaOrdenesTrabajo() {
       )}
     </div>
 
-    {seleccionada && (
+    {abierta && (
       <DetalleDocumento
         tipo="ot"
-        data={seleccionada}
-        onClose={() => { setSeleccionada(null); cargar(); }}
+        data={abierta}
+        onClose={cerrarDetalle}
         onGuardadaOT={(actualizada) => {
           setOrdenes((prev) =>
             prev.map((o) => (o._id === actualizada._id ? actualizada : o))

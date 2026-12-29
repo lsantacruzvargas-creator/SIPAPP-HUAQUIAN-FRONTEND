@@ -152,6 +152,12 @@
   border-color: var(--border-soft) !important;
 }
 
+/* Enlaces de texto: el azul y el rojo de tema claro no se leen sobre fondo
+   oscuro. Los que traen fondo propio (bg-*) conservan sus colores. */
+[data-theme="oscuro"] :is(a, button):is(.text-blue-600, .text-blue-700):not([class*="bg-"]) { color: #60a5fa; }
+[data-theme="oscuro"] :is(a, button).text-red-600:not([class*="bg-"]) { color: #f87171; }
+[data-theme="oscuro"] .divide-gray-100 > * { border-color: #334155; }
+
 [data-theme="oscuro"] .hover\:bg-gray-50:hover,
 [data-theme="sepia"] .hover\:bg-gray-50:hover {
   background-color: var(--bg-surface-soft) !important;

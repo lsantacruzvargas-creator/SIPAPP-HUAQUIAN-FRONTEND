@@ -27,6 +27,7 @@ import {
   badgePago, badgeGeneral, money, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError,
 } from "./detalleShared";
 import { fusionarBloqueo } from "../utils/bloqueoPago";
+import TarjetaMantenimiento from "./mantenimiento/TarjetaMantenimiento";
 import AvisoAccion from "./AvisoAccion";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 w-full transition";
@@ -102,6 +103,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   // Planner puede ver el card de Cotización (ver más abajo) pero nunca su monto.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(rolActual);
   const bloqueada = bloqueadoPorPago(ot, rolActual);
+  const esPreventiva = ot.origen === "preventivo";
   // Estado (Encargado Intervención) y Progreso (Encargado Prueba) son cards
   // independientes del fieldset principal — un técnico no edita el resto de
   // la OT, solo la tarjeta que le corresponde según si su nombre de usuario
@@ -613,7 +615,12 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           {/* Progreso (Encargado Prueba) y Estado (Encargado Intervención) —
               cards independientes del fieldset principal: un técnico solo
               edita la que le corresponde según encargado/encargado2. */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
+          {esPreventiva && (
+            <div className="md:col-span-2">
+              <TarjetaMantenimiento orden={ot} puedeRegistrar={!bloqueada && (puedeEditarEstado || puedeEditarEstadoPrueba)} onCambio={(c) => setOt((prev) => ({ ...prev, ...c }))} />
+            </div>
+          )}
+          {!esPreventiva && <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Progreso — Encargado Prueba</p>
             <select value={ot.encargado || ""} disabled={ot.anulado || bloqueada || !puedeEditarEncargados}
               onChange={(e) => cambiarEncargado("encargado", e.target.value)}
@@ -633,10 +640,10 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
               ))}
             </div>
             {hayHijasSanas && <p className="text-xs text-gray-400">Calculado automáticamente según las sub-órdenes.</p>}
-          </div>
+          </div>}
 
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado — Encargado Intervención</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{esPreventiva ? "Técnico asignado" : "Estado — Encargado Intervención"}</p>
             <select value={ot.encargado2 || ""} disabled={ot.anulado || bloqueada || !puedeEditarEncargados}
               onChange={(e) => cambiarEncargado("encargado2", e.target.value)}
               className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-500">
@@ -645,7 +652,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                 <option key={u._id} value={u.nombre}>{u.nombre}</option>
               ))}
             </select>
-            <div className="flex gap-2">
+            {!esPreventiva && <div className="flex gap-2">
               {ESTADOS.map(e => (
                 <button key={e} type="button" disabled={hayHijasSanas || bloqueada || !puedeEditarEstado}
                   onClick={() => cambiarEstado(e)}
@@ -653,7 +660,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                   {e}
                 </button>
               ))}
-            </div>
+            </div>}
             {hayHijasSanas && <p className="text-xs text-gray-400">Calculado automáticamente según las sub-órdenes.</p>}
           </div>
         </div>
@@ -892,7 +899,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                   Sub-Órdenes ({subOTs.length})
                 </p>
-                {!ot.anulado && !bloqueada && !esTecnico && (
+                {!ot.anulado && !bloqueada && !esTecnico && !esPreventiva && (
                   <button type="button" onClick={() => setCrearSubOTOpen(true)}
                     className="text-xs text-blue-600 hover:text-blue-800 underline">
                     + Crear Sub-OT
