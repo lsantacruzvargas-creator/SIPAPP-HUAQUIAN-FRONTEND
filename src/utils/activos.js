@@ -28,7 +28,7 @@ export const CLASES_ARCHIVO = {
 };
 export const CONTADORES = { horas: "Horas de operación", ciclos: "Ciclos", km: "Kilómetros" };
 
-const ROLES_EDITAN = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente"];
+const ROLES_EDITAN = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos"];
 const ROLES_ELIMINAN = ["admin", "jefatura", "coordinadora"];
 export const puedeVerActivos = (rol) => ROLES_EDITAN.includes(rol) || String(rol).startsWith("tecnico");
 export const puedeEditarActivos = (rol) => ROLES_EDITAN.includes(rol);
@@ -36,7 +36,7 @@ export const puedeEliminarEnActivos = (rol) => ROLES_ELIMINAN.includes(rol);
 
 export const nombreEmpresa = (e) => e?.alias || e?.razonSocial || "";
 
-const sinTildes = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const sinTildes = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Arma el árbol desde la lista plana del servidor, con las plantas como raíces.
 export function armarArbol(plantas, activos) {

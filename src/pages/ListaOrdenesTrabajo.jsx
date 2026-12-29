@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import DosLineas from "../components/DosLineas";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
+import { sinComercial } from "../utils/roles";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import DetalleDocumento from "../components/DetalleDocumento";
 import ModalNuevaOT from "../components/ModalNuevaOT";
@@ -99,13 +100,12 @@ const dentroDeRangoFecha = (fecha, desde, hasta) => {
   return true;
 };
 
-// El servidor no entrega a los técnicos cotizaciones, OC ni facturas.
-const sinComercial = () => ["tecnico", "tecnico_prueba", "tecnico_intervencion"].includes(getUsuario()?.rol);
+const sinDocumentos = () => sinComercial(getUsuario()?.rol);
 
 function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortFechaSalida }) {
   const ordenSalida = sortBy === "fechaSalidaDesc" ? "↓" : sortBy === "fechaSalidaAsc" ? "↑" : "↕";
   const pag = usePaginacion(ordenes);
-  const conCotizacion = !sinComercial();
+  const conCotizacion = !sinDocumentos();
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
@@ -291,8 +291,8 @@ export default function ListaOrdenesTrabajo() {
   const cargar = () =>
     Promise.all([
       fetchAuth("/ordenes-trabajo").then((r) => r.ok ? r.json() : []),
-      sinComercial() ? [] : fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
-      sinComercial() ? [] : fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
+      sinDocumentos() ? [] : fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
+      sinDocumentos() ? [] : fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
     ]).then(([ots, facts, ocs]) => {
       setOrdenes(ots);
       // Una OT está "facturada" si su cadena (mismo numeroDocumento) tiene una
@@ -342,7 +342,7 @@ export default function ListaOrdenesTrabajo() {
   // "tecnico" (estrictamente, no tecnico_prueba/tecnico_intervencion) y
   // "admin" también usan esta misma vista — copia exacta del UI de planner,
   // a pedido del usuario.
-  const esVistaSimplificada = ["planner", "asistente", "jefatura", "coordinadora", "tecnico", "admin"].includes(rolActual);
+  const esVistaSimplificada = ["planner", "asistente", "jefatura", "coordinadora", "tecnico", "admin", "proyectos"].includes(rolActual);
   const esTecnicoPrueba = rolActual === "tecnico_prueba";
   const esTecnicoIntervencion = rolActual === "tecnico_intervencion";
   const esAsignado = (o) => coincideNombre(o.encargado, nombreActual) || coincideNombre(o.encargado2, nombreActual);
@@ -512,7 +512,7 @@ export default function ListaOrdenesTrabajo() {
   const filaOT = (o) => ({
     "N° OT":          o.numeroOT || "—",
     "Sub-OTs":        o.subOTs?.map((s) => s.numeroOT).join(", ") || "—",
-    ...(!sinComercial() && { "N° Cotización": o.cotizacion?.numeroCotizacion || "—" }),
+    ...(!sinDocumentos() && { "N° Cotización": o.cotizacion?.numeroCotizacion || "—" }),
     "Servicio":       o.estadoGeneral || "—",
     "Empresa":        o.empresa?.razonSocial || "—",
     "Contacto":       o.personaContacto || o.contactoNombre || "—",
@@ -590,7 +590,7 @@ export default function ListaOrdenesTrabajo() {
             name="busqueda"
             value={filtros.busqueda}
             onChange={handleFiltro}
-            placeholder={esTecnicoRol ? "Buscar por N° OT, título o empresa…" : "Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"}
+            placeholder={sinDocumentos() ? "Buscar por N° OT, título o empresa…" : "Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"}
             className={`${SELECT} w-full`}
           />
         }

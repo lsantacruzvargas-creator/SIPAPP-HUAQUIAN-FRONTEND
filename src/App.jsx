@@ -29,7 +29,11 @@ import TipoCambio from "./pages/TipoCambio";
 import Sistema from "./pages/Sistema";
 import Activos from "./pages/Activos";
 import Mantenimiento from "./pages/Mantenimiento";
+import Proyectos from "./pages/Proyectos";
+import Plantillas from "./pages/PlantillasProyecto";
+import DetalleProyecto from "./pages/DetalleProyecto";
 import NotFound from "./pages/NotFound";
+import { ROLES_CREAN, ROLES_PROYECTOS } from "./utils/proyectos";
 
 function AppShell({ children }) {
   const { colapsado } = useSidebar();
@@ -59,6 +63,7 @@ function HomeRedirect() {
   const usuario = JSON.parse(sessionStorage.getItem("usuario") || "null");
   if (!token || !usuario) return <Navigate to="/login" replace />;
   if (["tecnico", "tecnico_prueba", "tecnico_intervencion", "supervisor", "planner", "asistente", "coordinadora"].includes(usuario.rol)) return <Navigate to="/ordenes-trabajo" replace />;
+  if (usuario.rol === "proyectos") return <Navigate to="/proyectos" replace />;
   if (usuario.rol === "jefatura") return <Navigate to="/aprobaciones" replace />;
   if (usuario.rol === "facturacion") return <Navigate to="/facturas" replace />;
   if (usuario.rol === "almacenero") return <Navigate to="/almacen" replace />;
@@ -85,7 +90,7 @@ export default function App() {
       <Route
         path="/empresas"
         element={
-          <ProtectedRoute roles={["admin", "asistente", "jefatura", "almacenero", "planner", "coordinadora"]}>
+          <ProtectedRoute roles={["admin", "asistente", "jefatura", "almacenero", "planner", "coordinadora", "proyectos"]}>
             <Layout><Empresas /></Layout>
           </ProtectedRoute>
         }
@@ -110,7 +115,7 @@ export default function App() {
       <Route
         path="/ordenes-trabajo"
         element={
-          <ProtectedRoute roles={["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "asistente", "supervisor", "planner", "jefatura", "coordinadora"]}>
+          <ProtectedRoute roles={["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "asistente", "supervisor", "planner", "jefatura", "coordinadora", "proyectos"]}>
             <Layout><ListaOrdenesTrabajo /></Layout>
           </ProtectedRoute>
         }
@@ -260,7 +265,7 @@ export default function App() {
       <Route
         path="/activos"
         element={
-          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "tecnico", "tecnico_prueba", "tecnico_intervencion"]}>
+          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "tecnico", "tecnico_prueba", "tecnico_intervencion", "proyectos"]}>
             <Layout><Activos /></Layout>
           </ProtectedRoute>
         }
@@ -269,8 +274,35 @@ export default function App() {
       <Route
         path="/mantenimiento/:seccion?"
         element={
-          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente"]}>
+          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos"]}>
             <Layout><Mantenimiento /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos"
+        element={
+          <ProtectedRoute roles={ROLES_PROYECTOS}>
+            <Layout><Proyectos /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos/plantillas"
+        element={
+          <ProtectedRoute roles={ROLES_CREAN}>
+            <Layout><Plantillas /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos/:id"
+        element={
+          <ProtectedRoute roles={ROLES_PROYECTOS}>
+            <Layout><DetalleProyecto /></Layout>
           </ProtectedRoute>
         }
       />
