@@ -72,11 +72,13 @@ const PASOS_VACIOS = [
 // de DetalleCotizacion.jsx a propósito, para que crear y ver/editar una
 // cotización se sientan como la misma pantalla — antes esto era un modal
 // centrado sin ese diseño.
-export default function ModalNuevaCotizacion({ onClose, onCreada }) {
-  const [form, setForm] = useState(FORM_VACIO);
+//
+// `inicial`: al crearla desde un proyecto, { proyecto, codigo, empresa, planta, titulo, equipos }. La empresa queda fija.
+export default function ModalNuevaCotizacion({ onClose, onCreada, inicial }) {
+  const [form, setForm] = useState({ ...FORM_VACIO, ...(inicial && { empresa: inicial.empresa._id, planta: inicial.planta, titulo: inicial.titulo }) });
   const [items, setItems] = useState([]);
   // Valen para la empresa en la que se eligieron: al cambiarla se vuelven a elegir.
-  const [eleccion, setEleccion] = useState({ empresa: "", equipos: [] });
+  const [eleccion, setEleccion] = useState({ empresa: inicial?.empresa._id || "", equipos: inicial?.equipos || [] });
   const equipos = form.empresa && eleccion.empresa === form.empresa ? eleccion.equipos : [];
   const [empresas, setEmpresas] = useState([]);
   const [empresasOpen, setEmpresasOpen] = useState(false);
@@ -84,7 +86,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   // usuario escribe un nombre que no coincide con ninguna empresa ya
   // registrada, se manda como `empresaNombre` y el backend la crea sola
   // (mismo criterio que ModalNuevaOT.jsx).
-  const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
+  const [busquedaEmpresa, setBusquedaEmpresa] = useState(inicial?.empresa.razonSocial || "");
   const [listaEmpresaAbierta, setListaEmpresaAbierta] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [intentoGuardar, setIntentoGuardar] = useState(false);
@@ -94,13 +96,18 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(getUsuario()?.rol);
 
   const cargarEmpresas = () =>
-    fetchAuth("/empresas").then(r => r.ok && r.json()).then(d => setEmpresas(d || []));
+    fetchAuth("/empresas").then(r => r.ok && r.json()).then(d => { setEmpresas(d || []); return d || []; });
 
   useEffect(() => {
-    cargarEmpresas();
+    cargarEmpresas().then((lista) => {
+      // Desde un proyecto la planta ya viene elegida: se propone su supervisor, como al elegirla a mano.
+      const supervisor = inicial && lista.find(e => e._id === inicial.empresa._id)?.plantas?.find(p => p.nombre === inicial.planta)?.supervisor?.nombre;
+      if (supervisor) setForm(f => ({ ...f, jefeSupervisorSolicitante: f.jefeSupervisorSolicitante || supervisor }));
+    });
     fetchAuth("/cotizaciones/siguiente-numero-cotizacion").then(r =>
       r.ok && r.json().then(d => setForm(f => ({ ...f, numeroCotizacion: f.numeroCotizacion || d.siguiente })))
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const empresaSel = empresas.find(e => e._id === form.empresa);
@@ -223,6 +230,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
       compradorResponsable: form.compradorResponsable,
       textoBreveServicio: form.textoBreveServicio,
       activos: equipos.map((e) => e._id),
+      proyecto: inicial?.proyecto,
       items: items.map(i => {
         const it = {
           activos: equiposDeItem(i, equipos),
@@ -244,6 +252,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
       if (res.ok) {
         const nueva = await res.json();
         avisar(`Se creó la cotización ${nueva.numeroCotizacion || nueva.codigo}.`);
+        if (nueva.avisoProyecto) avisar(`La cotización se creó, pero no entró al proyecto. ${nueva.avisoProyecto}`, { error: true });
         return onCreada?.(nueva);
       }
       setError(await mensajeError(res, "No se pudo crear la cotización."));
@@ -263,7 +272,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
           <div className="flex items-center gap-4">
             <button onClick={cerrar}
               className="text-sm text-white/80 hover:text-white transition flex items-center gap-1.5 group shrink-0">
-              <span className="group-hover:-translate-x-0.5 transition">←</span> Cotizaciones
+              <span className="group-hover:-translate-x-0.5 transition">←</span> {inicial ? inicial.codigo : "Cotizaciones"}
             </button>
             <span className="w-px h-8 bg-white/20" />
             <div>
@@ -359,11 +368,12 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
                     <input
                       type="text"
                       value={busquedaEmpresa}
+                      disabled={!!inicial}
                       onChange={cambiarBusquedaEmpresa}
                       onFocus={() => setListaEmpresaAbierta(true)}
                       onBlur={() => setListaEmpresaAbierta(false)}
                       placeholder="Escribe el nombre de la empresa…"
-                      className={INP}
+                      className={`${INP} disabled:bg-gray-50 disabled:text-gray-500`}
                       autoComplete="off"
                     />
                     {listaEmpresaAbierta && empresasFiltradas.length > 0 && (
@@ -378,10 +388,10 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
                       </div>
                     )}
                   </div>
-                  <button type="button" onClick={() => setEmpresasOpen(true)}
+                  {!inicial && <button type="button" onClick={() => setEmpresasOpen(true)}
                     className="shrink-0 text-xs border border-gray-300 px-3 rounded-lg hover:bg-gray-50 transition">
                     Empresas
-                  </button>
+                  </button>}
                 </div>
                 {!form.empresa && busquedaEmpresa.trim() && (
                   <p className="text-[11px] text-amber-600 mt-1">Se creará una empresa nueva con este nombre.</p>

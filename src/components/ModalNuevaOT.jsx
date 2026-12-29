@@ -36,17 +36,18 @@ const FORM_VACIO = {
   observaciones: "",
 };
 
-export default function ModalNuevaOT({ onClose, onCreada }) {
-  const [form, setForm] = useState(FORM_VACIO);
+// `inicial`: al crearla desde un proyecto, { proyecto, codigo, empresa, planta, titulo, equipos }. La empresa queda fija.
+export default function ModalNuevaOT({ onClose, onCreada, inicial }) {
+  const [form, setForm] = useState({ ...FORM_VACIO, ...(inicial && { empresa: inicial.empresa._id, planta: inicial.planta, titulo: inicial.titulo }) });
   // Valen para la empresa en la que se eligieron: al cambiarla se vuelven a elegir.
-  const [eleccion, setEleccion] = useState({ empresa: "", equipos: [] });
+  const [eleccion, setEleccion] = useState({ empresa: inicial?.empresa._id || "", equipos: inicial?.equipos || [] });
   const equipos = form.empresa && eleccion.empresa === form.empresa ? eleccion.equipos : [];
   const [empresas, setEmpresas] = useState([]);
   const [tecnicos, setTecnicos] = useState([]);
   const [empresasOpen, setEmpresasOpen] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
+  const [busquedaEmpresa, setBusquedaEmpresa] = useState(inicial?.empresa.razonSocial || "");
   const [listaEmpresaAbierta, setListaEmpresaAbierta] = useState(false);
 
   const cargarEmpresas = () =>
@@ -142,6 +143,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       protocolo: form.protocolo,
       observaciones: form.observaciones,
       activos: equipos.map((e) => e._id),
+      proyecto: inicial?.proyecto,
     };
     if (!body.empresa) delete body.empresa;
 
@@ -150,6 +152,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       if (res.ok) {
         const nueva = await res.json();
         avisar(`Se creó la OT ${nueva.numeroOT || nueva.codigo}.`);
+        if (nueva.avisoProyecto) avisar(`La OT se creó, pero no entró al proyecto. ${nueva.avisoProyecto}`, { error: true });
         return onCreada?.(nueva);
       }
       setError(await mensajeError(res, "No se pudo crear la Orden de Trabajo."));
@@ -164,7 +167,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h3 className="font-semibold text-gray-800">Crear Orden de Trabajo</h3>
+          <h3 className="font-semibold text-gray-800">Crear Orden de Trabajo{inicial && ` para ${inicial.codigo}`}</h3>
           <button type="button" onClick={cerrar} className="text-gray-400 hover:text-gray-700 text-xl leading-none">
             ✕
           </button>
@@ -194,11 +197,12 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
                   <input
                     type="text"
                     value={busquedaEmpresa}
+                    disabled={!!inicial}
                     onChange={cambiarBusquedaEmpresa}
                     onFocus={() => setListaEmpresaAbierta(true)}
                     onBlur={() => setListaEmpresaAbierta(false)}
                     placeholder="Escribe el nombre de la empresa…"
-                    className={INP}
+                    className={`${INP} disabled:bg-gray-50 disabled:text-gray-500`}
                     autoComplete="off"
                   />
                   {listaEmpresaAbierta && empresasFiltradas.length > 0 && (
@@ -213,13 +217,13 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
                     </div>
                   )}
                 </div>
-                <button
+                {!inicial && <button
                   type="button"
                   onClick={() => setEmpresasOpen(true)}
                   className="shrink-0 text-xs border border-gray-300 px-3 rounded-lg hover:bg-gray-50 transition"
                 >
                   Empresas
-                </button>
+                </button>}
               </div>
               {!form.empresa && busquedaEmpresa.trim() && (
                 <p className="text-[11px] text-amber-600 mt-1">Se creará una empresa nueva con este nombre.</p>

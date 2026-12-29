@@ -7,17 +7,18 @@ import BitacoraProyecto from "../components/proyectos/BitacoraProyecto";
 import DatosProyecto from "../components/proyectos/DatosProyecto";
 import EtapaProyecto from "../components/proyectos/EtapaProyecto";
 import ModalMotivo from "../components/proyectos/ModalMotivo";
+import ServiciosProyecto from "../components/proyectos/ServiciosProyecto";
 import RecorridoEtapas from "../components/proyectos/RecorridoEtapas";
 import { nombreEmpresa } from "../utils/activos";
 import { avisar } from "../utils/avisar";
 import { api, fechaYMD } from "../utils/mantenimiento";
 import { ESTADO_UNO, etapaDe, TIPOS } from "../utils/proyectos";
 
-const TABS = { etapa: "Etapa", equipos: "Equipos", archivos: "Archivos", datos: "Datos", bitacora: "Bitácora" };
+const TABS = { etapa: "Etapa", servicios: "Servicios", equipos: "Equipos", archivos: "Archivos", datos: "Datos", bitacora: "Bitácora" };
 const CHIP = { activo: "bg-green-50 text-green-700", pausado: "bg-amber-50 text-amber-700", terminado: "bg-blue-50 text-blue-700", cancelado: "bg-gray-100 text-gray-600" };
 const ACCIONES = {
   pausar: { boton: "Pausar", estado: "pausado", titulo: "Pausar el proyecto", detalle: "Nadie podrá modificarlo hasta que se reanude. Las notas siguen abiertas.", hecho: "Proyecto pausado." },
-  cancelar: { boton: "Cancelar proyecto", estado: "cancelado", titulo: "Cancelar el proyecto", detalle: "Queda guardado en Cancelados. Jefatura puede reabrirlo.", hecho: "Proyecto cancelado." },
+  cancelar: { boton: "Cancelar proyecto", estado: "cancelado", titulo: "Cancelar el proyecto", detalle: "Queda guardado en Cancelados. Sus cotizaciones y OT no se anulan: en Servicios se ve cuáles son, para decidir qué hacer con cada una.", hecho: "Proyecto cancelado." },
   reabrir: { boton: "Reabrir", estado: "activo", titulo: "Reabrir el proyecto", detalle: "Vuelve a Activos, en la misma etapa en que quedó.", hecho: "Proyecto reabierto." },
 };
 
@@ -160,6 +161,7 @@ function Detalle({ id }) {
             {guardandoEquipos && <p role="status" className="text-sm text-gray-500">Guardando…</p>}
           </div>
         )}
+        {tab === "servicios" && <ServiciosProyecto proyecto={proyecto} cambiar={cambiar} recargar={cargar} />}
         {tab === "archivos" && <ArchivosProyecto proyecto={proyecto} etapaInicial={vista} cambiar={cambiar} recargar={cargar} />}
         {tab === "datos" && <DatosProyecto proyecto={proyecto} personas={personas} cambiar={cambiar} />}
         {tab === "bitacora" && <BitacoraProyecto id={id} version={proyecto.updatedAt} />}

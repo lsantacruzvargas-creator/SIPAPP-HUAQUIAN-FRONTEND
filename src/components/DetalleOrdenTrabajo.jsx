@@ -15,6 +15,7 @@ import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
 import TarjetaEquipos from "./TarjetaEquipos";
+import ProyectoDeDocumento from "./proyectos/ProyectoDeDocumento";
 import { puedeEditarActivos } from "../utils/activos";
 import TablaScroll from "./TablaScroll";
 import ModalUnirPdf from "./ModalUnirPdf";
@@ -1020,6 +1021,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           </section>
 
           <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <ProyectoDeDocumento tipo="ot" id={ot._id} version={ot.updatedAt} />
             <TarjetaEquipos tipo="ot" id={ot._id} version={ot.updatedAt} empresaId={ot.empresa?._id || ot.empresa} planta={ot.planta}
               editable={!ot.anulado && !esPreventiva && puedeEditarActivos(rolActual)} onGuardado={tomarDatosEquipo} />
             <TarjetaObservaciones endpoint={`/ordenes-trabajo/${ot._id}/notas`} />

@@ -28,6 +28,7 @@ import { fusionarBloqueo } from "../utils/bloqueoPago";
 import { r2 } from "../utils/redondeo";
 import TarjetaObservaciones from "./TarjetaObservaciones";
 import TarjetaEquipos from "./TarjetaEquipos";
+import ProyectoDeDocumento from "./proyectos/ProyectoDeDocumento";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 w-full transition";
 const codigoDeGuia = (g) => `${g.serie}-${String(g.correlativo).padStart(4, "0")}`;
@@ -1478,6 +1479,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
           </section>
 
           <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <ProyectoDeDocumento tipo="cotizacion" id={cot._id} version={cot.updatedAt} />
             <TarjetaEquipos tipo="cotizacion" id={cot._id} version={cot.updatedAt} empresaId={cot.empresa?._id || cot.empresa} planta={cot.planta}
               editable={!cot.anulado && ["admin", "asistente", "facturacion", "jefatura", "planner", "coordinadora"].includes(rolActual)} onCarga={setEquipos}
               nota={esGloria || esAlicorp ? "" : "En cada ítem puedes indicar a cuáles corresponde."} />

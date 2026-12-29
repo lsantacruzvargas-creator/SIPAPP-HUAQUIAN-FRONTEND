@@ -4,6 +4,8 @@ import { avisar } from "../../utils/avisar";
 import { cuantos, ETAPAS, etapaDe, numeroEtapa } from "../../utils/proyectos";
 import ModalMotivo from "./ModalMotivo";
 
+// Dónde se resuelve cada condición; "comercial" es lo que ve un técnico, que no puede hacer nada con ella.
+const TAB_DE = { equipos: "equipos", conformidad: "archivos", cotizacion: "servicios", oc: "servicios", ots: "servicios" };
 const irATarea = (id) => {
   const casilla = document.getElementById(`tarea-${id}`);
   casilla?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -46,7 +48,9 @@ export default function PasarEtapa({ proyecto, cambiar, onVer, onTab }) {
           <ul className="list-disc pl-5 text-sm space-y-1 text-gray-500">
             {pendientes.map((p) => (
               <li key={p.tarea || p.clave}>
-                <button type="button" onClick={() => (p.tarea ? irATarea(p.tarea) : onTab(p.clave === "equipos" ? "equipos" : "archivos"))} className="text-blue-600 hover:underline text-left">{p.texto}</button>
+                {p.tarea || TAB_DE[p.clave]
+                  ? <button type="button" onClick={() => (p.tarea ? irATarea(p.tarea) : onTab(TAB_DE[p.clave]))} className="text-blue-600 hover:underline text-left">{p.texto}</button>
+                  : p.texto}
               </li>
             ))}
           </ul>

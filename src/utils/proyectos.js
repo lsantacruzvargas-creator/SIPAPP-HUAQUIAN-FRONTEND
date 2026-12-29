@@ -38,3 +38,13 @@ export function vencimiento(ymd) {
   return { texto: ymd === hoy ? "Vence hoy" : `Vence el ${fechaYMD(ymd)}`, atrasada: false };
 }
 export const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+export const DOCUMENTOS = { cotizacion: { uno: "cotización", varios: "cotizaciones" }, ot: { uno: "OT", varios: "OT" } };
+// Lo que entró junto con un documento enlazado.
+export const resumenEnlace = ({ ots, equiposSumados, equiposOtraPlanta }) => {
+  const entro = [ots && cuantos(ots, "OT", "OT"), equiposSumados && cuantos(equiposSumados, "equipo", "equipos")].filter(Boolean).join(" y ");
+  return [
+    entro && `También ${ots + equiposSumados === 1 ? "entró" : "entraron"} ${entro}.`,
+    equiposOtraPlanta && `${cuantos(equiposOtraPlanta, "equipo es", "equipos son")} de otra planta y no se ${equiposOtraPlanta === 1 ? "agregó" : "agregaron"}.`,
+  ].filter(Boolean).join(" ");
+};
