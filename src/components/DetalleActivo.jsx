@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchAuth, uploadAuth, mensajeError, getUsuario } from "../utils/fetchAuth";
-import { formatearFecha, formatearFechaHora, fechaHoyLima } from "../utils/fecha";
+import { formatearFecha, formatearFechaHora, fechaHoyLima, aInputFecha } from "../utils/fecha";
 import { abrirODescargar, extension, formatoTamano } from "../utils/archivos";
 import {
   TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, puedeEditarActivos, puedeEliminarEnActivos,
@@ -9,47 +9,96 @@ import {
 import { api, cuandoToca, frecuencia } from "../utils/mantenimiento";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import PromptAccion from "./PromptAccion";
+import { money } from "./detalleShared";
+import { tipoInformePorValor } from "../utils/informesTecnicos";
 
 const TABS = { historial: "Historial", planes: "Planes", contadores: "Contadores", archivos: "Archivos" };
 const NOMBRE_MOVIMIENTO = { traslado: "Traslado", baja: "Baja", alta: "Vuelta al servicio" };
 const numero = (v) => Number(v).toLocaleString("en-US");
 
-// Una orden aparece una vez, con la fecha del hecho más reciente: su cierre o su creación.
-const eventoOrden = (o, activo) => {
-  const cierre = o.mantenimiento?.cierre;
-  const deOtros = o.activos.filter((a) => a._id !== activo._id);
-  return {
-    id: o._id, fecha: cierre?.fecha || o.createdAt, orden: o,
-    titulo: o.titulo, chip: o.anulado ? "Anulada" : cierre ? "Hecho" : o.origen === "preventivo" ? `Preventiva, ${o.estado}` : o.estadoGeneral,
-    detalle: [deOtros.length > 0 && `En ${deOtros.map((a) => a.nombre).join(", ")}`, cierre?.observacion].filter(Boolean).join(". "),
-    usuario: cierre?.usuario,
-  };
-};
+const ANULADA = ["Anulada", "bg-red-50 text-red-700"];
+const ANULADA_INFORME = ["Anulado", ANULADA[1]];
+const AZUL = "bg-blue-50 text-blue-700";
+const VERDE = "bg-green-50 text-green-700";
 
-function Historial({ activo, ordenes }) {
-  const eventos = [
-    ...(ordenes || []).map((o) => eventoOrden(o, activo)),
+// Todo lo que le pasó al activo, como lista de eventos. Una orden aparece una vez, con la fecha del
+// hecho más reciente: su cierre o su creación.
+function eventosDe(activo, mant) {
+  const enOtros = (d) => {
+    const otros = d.activos.filter((a) => a._id !== activo._id);
+    return otros.length > 0 && !d.activos.some((a) => a._id === activo._id) && `En ${otros.map((a) => a.nombre).join(", ")}`;
+  };
+  const monto = (d) => [d.total > 0 && `${money(d.total, d.moneda)} en total`, d.compartido > 1 && `compartido entre ${d.compartido} equipos`].filter(Boolean).join(", ");
+  const unir = (...partes) => partes.filter(Boolean).map((t) => t[0].toUpperCase() + t.slice(1)).join(". ");
+  // Un documento guarda solo el día: si es el de su registro, se ordena por la hora en que se creó.
+  const hora = (d) => (d.fecha && aInputFecha(d.fecha) !== aInputFecha(d.createdAt) ? d.fecha : d.createdAt);
+  const base = [
     ...activo.movimientos.map((m) => ({
-      id: m._id, fecha: m.fecha, titulo: NOMBRE_MOVIMIENTO[m.accion], usuario: m.usuario,
-      detalle: [m.detalle, m.motivo && `Motivo: ${m.motivo}`].filter(Boolean).join(". "),
+      id: m._id, clase: "movimientos", fecha: m.fecha, titulo: NOMBRE_MOVIMIENTO[m.accion], usuario: m.usuario,
+      detalle: unir(m.detalle, m.motivo && `Motivo: ${m.motivo}`),
     })),
-    { id: "registro", fecha: activo.createdAt, titulo: "Registro en el sistema", detalle: "" },
-  ].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    { id: "registro", clase: "movimientos", fecha: activo.createdAt, titulo: "Registro en el sistema" },
+  ];
+  const documentos = !mant ? [] : [
+    ...mant.ordenes.map((o) => {
+      const cierre = o.mantenimiento?.cierre;
+      return {
+        id: o._id, clase: "ordenes", fecha: cierre?.fecha || o.createdAt, enlace: `/ordenes-trabajo?ot=${o._id}`, numero: o.numeroOT || o.codigo, titulo: o.titulo,
+        chip: o.anulado ? ANULADA : cierre ? ["Hecho", VERDE] : [o.origen === "preventivo" ? `Preventiva, ${o.estado}` : o.estadoGeneral, AZUL],
+        detalle: unir(enOtros(o), cierre?.observacion), usuario: cierre?.usuario,
+      };
+    }),
+    ...mant.cotizaciones.map((c) => ({
+      id: c._id, clase: "cotizaciones", fecha: hora(c), enlace: `/cotizaciones?cot=${c._id}`, numero: c.numeroCotizacion || c.codigo, titulo: c.titulo,
+      chip: c.anulado ? ANULADA : c.enviado ? ["Enviada", VERDE] : [c.aprobado ? "Aprobada" : "En preparación", AZUL], detalle: unir(monto(c), enOtros(c)),
+    })),
+    ...mant.ordenesCompra.map((o) => ({
+      id: o._id, clase: "ordenesCompra", fecha: hora(o), enlace: `/ordenes-compra?oc=${o._id}`, numero: o.numeroOrden || o.codigo, titulo: o.titulo,
+      chip: o.anulado ? ANULADA : null, detalle: unir(monto(o), enOtros(o)),
+    })),
+    ...mant.informes.map((i) => ({
+      id: i._id, clase: "informes", fecha: hora(i), enlace: `/ordenes-trabajo?ot=${i.ordenTrabajo._id}`, numero: i.codigo,
+      titulo: tipoInformePorValor(i.tipo)?.label || i.tipo, chip: i.anulado ? ANULADA_INFORME : [i.aprobado ? "Aprobado" : "Por aprobar", i.aprobado ? VERDE : AZUL],
+      detalle: unir(i.ordenTrabajo.numeroOT && `De la OT ${i.ordenTrabajo.numeroOT}`, enOtros(i)),
+    })),
+  ];
+  return [...documentos, ...base].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+}
+const CLASES = { ordenes: "Órdenes de trabajo", cotizaciones: "Cotizaciones", ordenesCompra: "Órdenes de compra", informes: "Informes", movimientos: "Movimientos" };
+const CLASE_EVENTO = { ordenes: "Orden de trabajo", cotizaciones: "Cotización", ordenesCompra: "Orden de compra", informes: "Informe" };
+
+function Historial({ activo, mant }) {
+  const [clase, setClase] = useState("");
+  const eventos = eventosDe(activo, mant);
+  const clases = Object.keys(CLASES).filter((c) => eventos.some((e) => e.clase === c));
+  const visibles = eventos.filter((e) => !clase || e.clase === clase);
   return (
-    <ul className="divide-y divide-gray-100">
-      {!ordenes && <li className="py-3 text-sm text-gray-500">Cargando las órdenes de trabajo…</li>}
-      {eventos.map((e) => (
-        <li key={e.id} className="py-3">
-          <p className="text-sm font-medium text-gray-800">
-            {e.orden && <Link to={`/ordenes-trabajo?ot=${e.id}`} className="text-blue-700 hover:underline mr-2">{e.orden.numeroOT || e.orden.codigo}</Link>}
-            {e.titulo}
-            {e.chip && <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${e.orden.anulado ? "bg-red-50 text-red-700" : e.chip === "Hecho" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"}`}>{e.chip}</span>}
-          </p>
-          {e.detalle && <p className="text-sm text-gray-600">{e.detalle}</p>}
-          <p className="text-xs text-gray-500 mt-0.5">{formatearFechaHora(e.fecha, { dateStyle: "short", timeStyle: "short" })}{e.usuario ? `, ${e.usuario}` : ""}</p>
-        </li>
-      ))}
-    </ul>
+    <>
+      {clases.length > 1 && (
+        <div className="flex flex-wrap gap-2 py-1" role="group" aria-label="Qué mostrar">
+          {["", ...clases].map((c) => (
+            <button key={c} type="button" aria-pressed={clase === c} onClick={() => setClase(c)}
+              className={`text-xs px-2.5 py-1 rounded-full border ${clase === c ? "bg-blue-50 border-blue-300 text-blue-700 font-medium" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+              {c ? `${CLASES[c]} (${eventos.filter((e) => e.clase === c).length})` : "Todo"}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="divide-y divide-gray-100">
+        {!mant && <li className="py-3 text-sm text-gray-500">Cargando los documentos…</li>}
+        {visibles.map((e) => (
+          <li key={e.id} className="py-3">
+            <p className="text-sm font-medium text-gray-800">
+              {e.enlace && <Link to={e.enlace} className="text-blue-700 hover:underline mr-2">{e.numero}</Link>}
+              {e.titulo}
+              {e.chip && <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${e.chip[1]}`}>{e.chip[0]}</span>}
+            </p>
+            {e.detalle && <p className="text-sm text-gray-600">{e.detalle}</p>}
+            <p className="text-xs text-gray-500 mt-0.5">{[CLASE_EVENTO[e.clase], e.clase === "movimientos" || e.usuario ? formatearFechaHora(e.fecha, { dateStyle: "short", timeStyle: "short" }) : formatearFecha(e.fecha), e.usuario].filter(Boolean).join(", ")}</p>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -242,7 +291,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
   const [accion, setAccion] = useState(null); // baja | alta | eliminar
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
-  const [mant, setMant] = useState(null); // { planes, ordenes } del activo y de lo que contiene
+  const [mant, setMant] = useState(null); // planes y documentos del activo y de lo que contiene
   const rol = getUsuario()?.rol;
   const editar = puedeEditarActivos(rol);
   const eliminar = puedeEliminarEnActivos(rol);
@@ -253,7 +302,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
     api(`/activos/${activo._id}/mantenimiento`).then((d) => { if (vigente) setMant(d); }).catch((e) => { if (vigente) setError(e.message); });
     return () => { vigente = false; };
   }, [activo._id, lecturas]);
-  const sinHistorial = mant?.ordenes.length === 0 && mant.planes.length === 0 && !activo.archivos.length && !activo.contadores.length && !activo.movimientos.length;
+  const sinHistorial = mant && !["ordenes", "planes", "cotizaciones", "ordenesCompra"].some((c) => mant[c].length) && !activo.archivos.length && !activo.contadores.length && !activo.movimientos.length;
 
   const enviar = async (ruta, method, body, listo) => {
     setProcesando(true);
@@ -330,7 +379,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
             </button>
           ))}
         </div>
-        {tab === "historial" && <Historial activo={activo} ordenes={mant?.ordenes} />}
+        {tab === "historial" && <Historial activo={activo} mant={mant} />}
         {tab === "planes" && <Planes activo={activo} planes={mant?.planes} puedeAbrir={editar} />}
         {tab === "contadores" && <Contadores activo={activo} onCambio={onCambio} />}
         {tab === "archivos" && <Archivos activo={activo} puedeSubir={editar} puedeEliminar={eliminar} onCambio={onCambio} />}

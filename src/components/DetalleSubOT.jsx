@@ -8,6 +8,8 @@ import ModalRequerimiento from "./ModalRequerimiento";
 import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
+import TarjetaEquipos from "./TarjetaEquipos";
+import { puedeEditarActivos } from "../utils/activos";
 import TablaScroll from "./TablaScroll";
 import { Chip, badgeGeneral, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError } from "./detalleShared";
 import { fusionarBloqueo } from "../utils/bloqueoPago";
@@ -110,6 +112,12 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   const [tipoElegido, setTipoElegido] = useState(null);
   const [verInforme, setVerInforme] = useState(null);
   const [editandoInforme, setEditandoInforme] = useState(null);
+
+  // Con un solo equipo, la OT toma los datos de su ficha. No pisa lo que se esté escribiendo.
+  const tomarDatosEquipo = (datos) => {
+    setForm((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(datos).filter(([c]) => prev[c] === (ot[c] || ""))) }));
+    setOt((prev) => ({ ...prev, ...datos }));
+  };
 
   const cargarRelaciones = () => {
     fetchAuth(`/informes-tecnicos?ordenTrabajo=${ot._id}`)
@@ -536,7 +544,9 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
             )}
           </section>
 
-          <div className="lg:col-span-3 xl:col-span-1">
+          <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <TarjetaEquipos tipo="ot" id={ot._id} version={ot.updatedAt} empresaId={ot.empresa?._id || ot.empresa} planta={ot.planta}
+              editable={!ot.anulado && puedeEditarActivos(rolActual)} onGuardado={tomarDatosEquipo} />
             <TarjetaObservaciones endpoint={`/ordenes-trabajo/${ot._id}/notas`} />
           </div>
         </div>

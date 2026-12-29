@@ -5,9 +5,11 @@ import { api } from "../utils/mantenimiento";
 import Planes from "../components/mantenimiento/Planes";
 import HojasRuta from "../components/mantenimiento/HojasRuta";
 import Estrategias from "../components/mantenimiento/Estrategias";
+import DocumentosAnteriores from "../components/mantenimiento/DocumentosAnteriores";
 import Tecnicos from "../components/mantenimiento/Tecnicos";
 
-const SECCIONES = { planes: "Planes preventivos", "hojas-ruta": "Hojas de ruta", estrategias: "Estrategias", tecnicos: "Técnicos" };
+const CATALOGOS = ["planes", "hojas-ruta", "estrategias", "tecnicos"]; // rutas de /mantenimiento en el servidor
+const SECCIONES = { planes: "Planes preventivos", "hojas-ruta": "Hojas de ruta", estrategias: "Estrategias", tecnicos: "Técnicos", documentos: "Documentos sin equipo" };
 
 export default function Mantenimiento() {
   const { seccion } = useParams();
@@ -17,7 +19,7 @@ export default function Mantenimiento() {
 
   const recargar = useCallback((cual) => api(`/mantenimiento/${cual}`).then((d) => setDatos((prev) => ({ ...prev, [cual]: d }))).catch((e) => setError(e.message)), []);
   useEffect(() => {
-    Object.keys(SECCIONES).forEach(recargar);
+    CATALOGOS.forEach((c) => recargar(c));
     api("/empresas").then((d) => setEmpresas(d.sort((a, b) => nombreEmpresa(a).localeCompare(nombreEmpresa(b), "es")))).catch((e) => setError(e.message));
   }, [recargar]);
 
@@ -40,6 +42,7 @@ export default function Mantenimiento() {
       {seccion === "hojas-ruta" && <HojasRuta datos={hojas} estrategias={estrategias || []} especialidades={especialidades} recargar={() => recargar("hojas-ruta")} />}
       {seccion === "estrategias" && <Estrategias datos={estrategias} recargar={() => recargar("estrategias")} />}
       {seccion === "tecnicos" && <Tecnicos datos={tecnicos} especialidades={especialidades} recargar={() => recargar("tecnicos")} />}
+      {seccion === "documentos" && <DocumentosAnteriores empresas={empresas} />}
     </div>
   );
 }

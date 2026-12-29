@@ -25,6 +25,7 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
 
   const guardar = async (e) => {
     e.preventDefault();
+    e.stopPropagation(); // puede abrirse encima de otro formulario
     if (!form.nombre.trim()) return setError("Escribe el nombre.");
     setGuardando(true);
     setError("");
@@ -48,8 +49,8 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true"
-      aria-label={activo ? "Editar activo" : "Nuevo activo"} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true"
+      aria-label={activo ? "Editar activo" : "Nuevo activo"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <form onSubmit={guardar} className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
         <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100">
           <div>

@@ -8,7 +8,7 @@ import { exportarCotizacionGloriaPdf } from "../utils/cotizacionGloriaPdf";
 import { exportarCotizacionAlicorpPdf } from "../utils/cotizacionAlicorpPdf";
 import {
   calcSubtotalGloria, calcularGloria, calcSubtotal, calcularAlicorp,
-  itemDesdeDb, itemInvalido, indicesLibresOC, ocEsParcial, RUC_GLORIA, esFormatoAlicorp,
+  itemDesdeDb, itemInvalido, equiposDeItem, indicesLibresOC, ocEsParcial, RUC_GLORIA, esFormatoAlicorp,
 } from "../utils/cotizacionItems";
 import { estadoComprobanteClase } from "../utils/catalogosSunat";
 import ModalGenerarOC from "./ModalOrdenCompra";
@@ -27,6 +27,7 @@ import {
 import { fusionarBloqueo } from "../utils/bloqueoPago";
 import { r2 } from "../utils/redondeo";
 import TarjetaObservaciones from "./TarjetaObservaciones";
+import TarjetaEquipos from "./TarjetaEquipos";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 w-full transition";
 const codigoDeGuia = (g) => `${g.serie}-${String(g.correlativo).padStart(4, "0")}`;
@@ -104,6 +105,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     jefeSupervisorSolicitante: inicial.jefeSupervisorSolicitante || "",
     compradorResponsable: inicial.compradorResponsable || "",
   });
+  const [equipos, setEquipos] = useState(null); // los de la cotización; null mientras cargan
   const [items, setItems] = useState(() => (inicial.items || []).map(itemDesdeDb));
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const [empresas, setEmpresas] = useState([]);
@@ -585,6 +587,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
           otGenerada: i.otGenerada?._id ?? i.otGenerada ?? null,
           ocGenerada: i.ocGenerada?._id ?? i.ocGenerada ?? null,
           partidaOC: i.partidaOC ?? null,
+          activos: equiposDeItem(i, equipos),
         };
         // Sin UI propia, pero entra en la firma de un ítem facturado: omitirlo lo pondría en 0 (400).
         if (i.descuento != null) it.descuento = i.descuento;
@@ -1474,7 +1477,10 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
             )}
           </section>
 
-          <div className="lg:col-span-3 xl:col-span-1">
+          <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <TarjetaEquipos tipo="cotizacion" id={cot._id} version={cot.updatedAt} empresaId={cot.empresa?._id || cot.empresa} planta={cot.planta}
+              editable={!cot.anulado && ["admin", "asistente", "facturacion", "jefatura", "planner", "coordinadora"].includes(rolActual)} onCarga={setEquipos}
+              nota={esGloria || esAlicorp ? "" : "En cada ítem puedes indicar a cuáles corresponde."} />
             <TarjetaObservaciones endpoint={`/cotizaciones/${cot._id}/notas`} />
           </div>
         </div>
@@ -1531,6 +1537,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
             />
           ) : (
             <TablaItemsCotizacion
+              equipos={equipos || undefined}
               items={items}
               onItemsChange={setItems}
               tipo={form.tipo}

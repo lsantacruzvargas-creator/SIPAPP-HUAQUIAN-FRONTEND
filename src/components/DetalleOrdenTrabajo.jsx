@@ -14,6 +14,8 @@ import ModalRequerimiento from "./ModalRequerimiento";
 import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
+import TarjetaEquipos from "./TarjetaEquipos";
+import { puedeEditarActivos } from "../utils/activos";
 import TablaScroll from "./TablaScroll";
 import ModalUnirPdf from "./ModalUnirPdf";
 import ModalGenerarGRE from "./ModalGenerarGRE";
@@ -167,11 +169,17 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   const [informesSeleccionados, setInformesSeleccionados] = useState([]);
   const [descargando, setDescargando] = useState(false);
 
+  // Con un solo equipo, la OT toma los datos de su ficha. No pisa lo que se esté escribiendo.
+  const tomarDatosEquipo = (datos) => {
+    setForm((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(datos).filter(([c]) => prev[c] === (ot[c] || ""))) }));
+    setOt((prev) => ({ ...prev, ...datos }));
+  };
+
   const cargarRelaciones = () => {
     Promise.all([
-      fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
-      fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
-      fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
+      esTecnico ? [] : fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
+      esTecnico ? [] : fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
+      esTecnico ? [] : fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
     ]).then(([cots, ocs, facts]) => {
       const cotId = ot.cotizacion?._id || ot.cotizacion;
       const cotResuelta =
@@ -550,7 +558,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     { tipo: "informe", activo: informes.length > 0, codigo: informes.length > 1 ? `${informes.length} informes` : informes[0]?.codigo },
     { tipo: "oc", activo: !!oc, codigo: oc?.codigo },
     { tipo: "factura", activo: !!factura, codigo: factura?.codigo },
-  ];
+  ].filter((p) => !esTecnico || ["ot", "informe"].includes(p.tipo)); // el resto no les llega del servidor
 
   return (
     <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
@@ -1009,7 +1017,9 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
             )}
           </section>
 
-          <div className="lg:col-span-3 xl:col-span-1">
+          <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <TarjetaEquipos tipo="ot" id={ot._id} version={ot.updatedAt} empresaId={ot.empresa?._id || ot.empresa} planta={ot.planta}
+              editable={!ot.anulado && !esPreventiva && puedeEditarActivos(rolActual)} onGuardado={tomarDatosEquipo} />
             <TarjetaObservaciones endpoint={`/ordenes-trabajo/${ot._id}/notas`} />
           </div>
         </div>

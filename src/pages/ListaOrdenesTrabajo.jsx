@@ -99,9 +99,13 @@ const dentroDeRangoFecha = (fecha, desde, hasta) => {
   return true;
 };
 
+// El servidor no entrega a los técnicos cotizaciones, OC ni facturas.
+const sinComercial = () => ["tecnico", "tecnico_prueba", "tecnico_intervencion"].includes(getUsuario()?.rol);
+
 function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortFechaSalida }) {
   const ordenSalida = sortBy === "fechaSalidaDesc" ? "↓" : sortBy === "fechaSalidaAsc" ? "↑" : "↕";
   const pag = usePaginacion(ordenes);
+  const conCotizacion = !sinComercial();
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
@@ -115,7 +119,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
             <thead className="bg-gray-50 text-xs uppercase tracking-wide border-b-2 border-gray-200">
               <tr>
                 <th className={`${TH} text-left`}><DosLineas>N° OT</DosLineas></th>
-                <th className={`${TH} text-left`}><DosLineas>N° Cotización</DosLineas></th>
+                {conCotizacion && <th className={`${TH} text-left`}><DosLineas>N° Cotización</DosLineas></th>}
                 <th className={`${TH} text-center`}><DosLineas>Servicio</DosLineas></th>
                 <th className={`${TH} text-left min-w-[13rem]`}><DosLineas>Empresa</DosLineas></th>
                 <th className={`${TH} text-left`}><DosLineas>Contacto</DosLineas></th>
@@ -144,7 +148,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
             <tbody className="divide-y divide-gray-100">
               {ordenes.length === 0 ? (
                 <tr>
-                  <td colSpan={14}className="px-4 py-8 text-center text-gray-400">{vacioMsg}</td>
+                  <td colSpan={conCotizacion ? 14 : 13} className="px-4 py-8 text-center text-gray-400">{vacioMsg}</td>
                 </tr>
               ) : (
                 pag.visibles.flatMap((o) => [
@@ -156,8 +160,9 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                     <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       {o.numeroOT || <span className="text-gray-300 font-sans">—</span>}
                       {o.origen === "preventivo" && <span className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 uppercase">Preventiva</span>}
+                      {!conCotizacion && o.anulado && <span title={o.motivoAnulacion} className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 uppercase">Anulada</span>}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
+                    {conCotizacion && <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         {o.cotizacion?.numeroCotizacion || <span className="text-gray-300 font-sans">—</span>}
                         {o.anulado && (
@@ -166,7 +171,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                           </span>
                         )}
                       </div>
-                    </td>
+                    </td>}
                     <td className="px-4 py-3.5 text-center">
                       <DotChip chip={badgeGeneral(o.estadoGeneral)} dot={dotGeneral(o.estadoGeneral)}>{o.estadoGeneral}</DotChip>
                     </td>
@@ -207,7 +212,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                       <td className="px-4 py-3 font-semibold text-indigo-700 whitespace-nowrap pl-8">
                         ↳ {s.numeroOT}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      {conCotizacion && <td className="px-4 py-3 whitespace-nowrap">
                         {cotizacionReasignada(s, o) ? (
                           <span
                             className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 uppercase tracking-wide"
@@ -218,7 +223,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                         ) : (
                           <span className="text-gray-400">{s.cotizacion?.numeroCotizacion || "—"}</span>
                         )}
-                      </td>
+                      </td>}
                       <td className="px-4 py-3 text-center">
                         <DotChip chip={badgeGeneral(s.estadoGeneral)} dot={dotGeneral(s.estadoGeneral)}>{s.estadoGeneral}</DotChip>
                       </td>
@@ -286,8 +291,8 @@ export default function ListaOrdenesTrabajo() {
   const cargar = () =>
     Promise.all([
       fetchAuth("/ordenes-trabajo").then((r) => r.ok ? r.json() : []),
-      fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
-      fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
+      sinComercial() ? [] : fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
+      sinComercial() ? [] : fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
     ]).then(([ots, facts, ocs]) => {
       setOrdenes(ots);
       // Una OT está "facturada" si su cadena (mismo numeroDocumento) tiene una
@@ -507,7 +512,7 @@ export default function ListaOrdenesTrabajo() {
   const filaOT = (o) => ({
     "N° OT":          o.numeroOT || "—",
     "Sub-OTs":        o.subOTs?.map((s) => s.numeroOT).join(", ") || "—",
-    "N° Cotización":  o.cotizacion?.numeroCotizacion || "—",
+    ...(!sinComercial() && { "N° Cotización": o.cotizacion?.numeroCotizacion || "—" }),
     "Servicio":       o.estadoGeneral || "—",
     "Empresa":        o.empresa?.razonSocial || "—",
     "Contacto":       o.personaContacto || o.contactoNombre || "—",

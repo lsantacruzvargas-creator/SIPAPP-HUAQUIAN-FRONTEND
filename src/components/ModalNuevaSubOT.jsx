@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
+import { api } from "../utils/mantenimiento";
 import { INP } from "../utils/cotizacionItems";
 
 const ESTADOS = ["pendiente", "en progreso", "terminado", "completado"];
@@ -33,25 +34,31 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
   });
   const [usuarios, setUsuarios] = useState([]);
   const [tecnicos, setTecnicos] = useState([]);
+  const [equipos, setEquipos] = useState([]); // los de la OT principal
+  const [elegidos, setElegidos] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    api(`/vinculos/ot/${padre._id}`).then((lista) => { setEquipos(lista); setElegidos(lista.map((e) => e._id)); }).catch((e) => setError(e.message));
     fetchAuth("/personal/lista").then((r) => r.ok && r.json().then(setUsuarios));
     // Encargado Prueba / Encargado Intervención se eligen entre los
     // usuarios con login y rol "tecnico" (distinto de "Personal asignado",
     // que sigue siendo del catálogo de Personal) — ver Fase 13.
     fetchAuth("/usuarios/lista").then((r) => r.ok && r.json()).then((u) => setTecnicos((u || []).filter((x) => ["tecnico", "tecnico_prueba", "tecnico_intervencion"].includes(x.rol))));
-  }, []);
+  }, [padre._id]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const guardar = async () => {
     if (!form.titulo.trim()) return setError("El título es obligatorio.");
+    if (equipos.length && !elegidos.length) return setError("Elige al menos un equipo.");
     if (!form.categorizacionTaller) return setError("La categorización de servicio es obligatoria.");
     setError(""); setGuardando(true);
 
-    const body = { ...form };
+    const body = { ...form, activos: elegidos };
+    // Los datos heredados son de la OT completa: con una parte de sus equipos, el servidor toma los de la ficha.
+    if (elegidos.length < equipos.length) Object.keys(body).filter((c) => c.startsWith("equipo")).forEach((c) => delete body[c]);
     if (!body.personalAsignado) delete body.personalAsignado;
     if (!body.fechaEntrega) delete body.fechaEntrega;
 
@@ -94,6 +101,21 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
             <textarea name="descripcion" value={form.descripcion} onChange={handleChange}
               rows={2} className={`w-full ${INP} resize-none`} placeholder="Detalle del trabajo…" />
           </div>
+
+          {equipos.length > 1 && (
+            <fieldset>
+              <legend className="text-xs text-gray-500 mb-1">Equipos en los que se trabaja</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                {equipos.map((e) => (
+                  <label key={e._id} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={elegidos.includes(e._id)}
+                      onChange={() => setElegidos((prev) => (prev.includes(e._id) ? prev.filter((id) => id !== e._id) : [...prev, e._id]))} />
+                    {e.nombre} <span className="text-xs text-gray-500">{e.codigo}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
 import SelectorEmpresas from "./SelectorEmpresas";
+import ListaEquipos from "./ListaEquipos";
 
 const INP    = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full";
 const CATEGORIAS_SERVICIO = ["SOPORTE", "DEVOLUCION", "DIAGNOSTICO", "GARANTIA", "MANTENIMIENTO", "REPARACION", "PRESTAMO", "SUMINISTRO", "MANTENIMIENTO EN PLANTA"];
@@ -35,6 +36,9 @@ const FORM_VACIO = {
 
 export default function ModalNuevaOT({ onClose, onCreada }) {
   const [form, setForm] = useState(FORM_VACIO);
+  // Valen para la empresa en la que se eligieron: al cambiarla se vuelven a elegir.
+  const [eleccion, setEleccion] = useState({ empresa: "", equipos: [] });
+  const equipos = form.empresa && eleccion.empresa === form.empresa ? eleccion.equipos : [];
   const [empresas, setEmpresas] = useState([]);
   const [tecnicos, setTecnicos] = useState([]);
   const [empresasOpen, setEmpresasOpen] = useState(false);
@@ -131,6 +135,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       fechaSalida: form.fechaSalida || null,
       protocolo: form.protocolo,
       observaciones: form.observaciones,
+      activos: equipos.map((e) => e._id),
     };
     if (!body.empresa) delete body.empresa;
 
@@ -248,6 +253,12 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
           <div>
             <label className="text-xs text-gray-500 block mb-1">Título OT</label>
             <input name="titulo" value={form.titulo} onChange={handleChange} className={INP} placeholder="Título de la OT" />
+          </div>
+
+          <div>
+            <p className="text-xs text-gray-500 mb-1">Equipos</p>
+            <ListaEquipos equipos={equipos} empresaId={form.empresa} planta={form.planta}
+              onCambio={(lista) => setEleccion({ empresa: form.empresa, equipos: lista })} />
           </div>
 
           <div hidden className="border border-gray-100 rounded-xl p-4 bg-gray-50/50">

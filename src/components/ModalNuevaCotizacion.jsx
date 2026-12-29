@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import CampoSupervisorSolicitante from "./CampoSupervisorSolicitante";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
-import { calcSubtotalGloria, calcularGloria, calcularAlicorp, itemInvalido, RUC_GLORIA, esFormatoAlicorp } from "../utils/cotizacionItems";
+import { calcSubtotalGloria, calcularGloria, calcularAlicorp, itemInvalido, equiposDeItem, RUC_GLORIA, esFormatoAlicorp } from "../utils/cotizacionItems";
 import TablaItemsCotizacion from "./TablaItemsCotizacion";
 import TablaItemsCotizacionGloria from "./TablaItemsCotizacionGloria";
 import TablaItemsCotizacionAlicorp from "./TablaItemsCotizacionAlicorp";
 import SelectorEmpresas from "./SelectorEmpresas";
+import ListaEquipos from "./ListaEquipos";
 import { FlujoNegocio, TarjetaRelacion, money } from "./detalleShared";
 import { fechaHoyLima } from "../utils/fecha";
 import { r2 } from "../utils/redondeo";
@@ -72,6 +73,9 @@ const PASOS_VACIOS = [
 export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   const [form, setForm] = useState(FORM_VACIO);
   const [items, setItems] = useState([]);
+  // Valen para la empresa en la que se eligieron: al cambiarla se vuelven a elegir.
+  const [eleccion, setEleccion] = useState({ empresa: "", equipos: [] });
+  const equipos = form.empresa && eleccion.empresa === form.empresa ? eleccion.equipos : [];
   const [empresas, setEmpresas] = useState([]);
   const [empresasOpen, setEmpresasOpen] = useState(false);
   // Texto libre además del selector (ver SelectorEmpresas.jsx) — si el
@@ -212,8 +216,10 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
       jefeSupervisorSolicitante: form.jefeSupervisorSolicitante,
       compradorResponsable: form.compradorResponsable,
       textoBreveServicio: form.textoBreveServicio,
+      activos: equipos.map((e) => e._id),
       items: items.map(i => {
         const it = {
+          activos: equiposDeItem(i, equipos),
           descripcion: i.descripcion, unidad: i.unidad || "und", cantidad: i.cantidad, precio: i.precio,
           moneda: i.moneda, subtotal: calcSubtotalGloria(i),
         };
@@ -444,6 +450,16 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
                   <input name="numeroPeticionOferta" value={form.numeroPeticionOferta} onChange={handleChange} placeholder="—" className={INP} />
                 </div>
               </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-5 rounded-full bg-teal-500" />
+                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Equipos</h2>
+              </div>
+              <ListaEquipos equipos={equipos} empresaId={form.empresa} planta={form.planta}
+                onCambio={(lista) => setEleccion({ empresa: form.empresa, equipos: lista })} />
+              {equipos.length > 1 && !esGloria && !esAlicorp && <p className="text-xs text-gray-500">En cada ítem puedes indicar a cuáles corresponde.</p>}
             </div>
 
             {/* Card 3: Términos y condiciones */}
@@ -711,6 +727,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
             />
           ) : (
             <TablaItemsCotizacion
+              equipos={equipos}
               items={items}
               onItemsChange={setItems}
               tipo={form.tipo}
