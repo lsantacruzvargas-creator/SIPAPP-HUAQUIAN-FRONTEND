@@ -38,7 +38,7 @@ export const puedeEliminarEnActivos = (rol) => ROLES_ELIMINAN.includes(rol);
 
 export const nombreEmpresa = (e) => e?.alias || e?.razonSocial || "";
 
-const sinTildes = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const sinTildes = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Arma el árbol desde la lista plana del servidor, con las plantas como raíces.
 export function armarArbol(plantas, activos) {
