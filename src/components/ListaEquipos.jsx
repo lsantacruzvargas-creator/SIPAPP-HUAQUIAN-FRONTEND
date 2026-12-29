@@ -52,7 +52,7 @@ export default function ListaEquipos({ equipos, empresaId, planta, editable = tr
         </ul>
       )}
       {editable && (empresaId
-        ? <button type="button" onClick={abrir} className="text-sm text-blue-600 hover:underline">{equipos.length ? "+ Agregar o cambiar equipos" : "+ Elegir del árbol"}</button>
+        ? <button type="button" onClick={abrir} className="text-sm text-blue-600 hover:underline">{equipos.length ? "Cambiar equipos" : "+ Elegir del árbol"}</button>
         : <p className="text-xs text-gray-500">Elige primero una empresa registrada.</p>)}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {porQuitar && (

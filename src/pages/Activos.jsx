@@ -4,6 +4,7 @@ import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
 import { TIPOS, HIJOS_PERMITIDOS, armarArbol, filtrarArbol, caminoDe, nombreEmpresa, puedeEditarActivos } from "../utils/activos";
 import { avisar } from "../utils/avisar";
 import ErrorCarga from "../components/ErrorCarga";
+import BuscadorEmpresa from "../components/BuscadorEmpresa";
 import ArbolActivos from "../components/ArbolActivos";
 import DetalleActivo from "../components/DetalleActivo";
 import ModalActivo from "../components/ModalActivo";
@@ -82,12 +83,7 @@ export default function Activos() {
               <button type="button" onClick={() => setModal({ tipo: "importar" })} className="text-sm text-blue-600 hover:underline">Importar Excel</button>
             )}
           </div>
-          <label className="block"><span className="text-xs text-gray-500 block mb-1">Empresa</span>
-            <select value={empresaId} onChange={(e) => { setBusqueda(""); setErrores({}); setParams(e.target.value ? { empresa: e.target.value } : {}); }} className="input-field">
-              <option value="">Elige una empresa</option>
-              {empresas.map((e) => <option key={e._id} value={e._id}>{nombreEmpresa(e)}</option>)}
-            </select>
-          </label>
+          <BuscadorEmpresa empresas={empresas} valor={empresaId} onElegir={(id) => { setBusqueda(""); setErrores({}); setParams({ empresa: id }); }} />
           {empresaId && (
             <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar en el árbol"
               placeholder="Buscar por nombre, código, TAG o serie" className="input-field" />
