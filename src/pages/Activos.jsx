@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
-import { TIPOS, HIJOS_PERMITIDOS, armarArbol, filtrarArbol, caminoDe, nombreEmpresa, puedeEditarActivos } from "../utils/activos";
+import { TIPOS, HIJOS_PERMITIDOS, armarArbol, filtrarArbol, filtrarSituacion, SITUACIONES, caminoDe, nombreEmpresa, puedeEditarActivos } from "../utils/activos";
 import { avisar } from "../utils/avisar";
 import ErrorCarga from "../components/ErrorCarga";
 import BuscadorEmpresa from "../components/BuscadorEmpresa";
@@ -28,6 +28,7 @@ export default function Activos() {
   const [lista, setLista] = useState({ empresa: "", activos: [] });
   const [detalle, setDetalle] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const [situacion, setSituacion] = useState("");
   const [modal, setModal] = useState(null); // { tipo: "nuevo" | "editar" | "trasladar" | "importar", ... }
   const [errores, setErrores] = useState({}); // { empresas, arbol, ficha }
   const fallo = useCallback((cual, mensaje = "") => setErrores((prev) => ({ ...prev, [cual]: mensaje })), []);
@@ -50,7 +51,7 @@ export default function Activos() {
   const activos = useMemo(() => (lista.empresa === empresaId ? lista.activos : []), [lista, empresaId]);
   const plantas = useMemo(() => empresa?.plantas || [], [empresa]);
   const arbol = useMemo(() => armarArbol(plantas, activos), [plantas, activos]);
-  const visible = useMemo(() => filtrarArbol(arbol, busqueda), [arbol, busqueda]);
+  const visible = useMemo(() => filtrarArbol(filtrarSituacion(arbol, situacion), busqueda), [arbol, busqueda, situacion]);
   const cargando = empresaId && lista.empresa !== empresaId && !errores.arbol;
   const planta = arbol.find((p) => p._id === seleccion);
   const elegido = activos.find((a) => a._id === seleccion);
@@ -70,7 +71,9 @@ export default function Activos() {
   const sinFicha = existe && errores.ficha?.de === seleccion && errores.ficha.mensaje;
   const elegir = (nodo) => setParams({ empresa: empresaId, ...(nodo ? { nodo: nodo._id } : {}), ...(tab ? { tab } : {}) });
   const cambiarTab = (t) => setParams({ empresa: empresaId, nodo: seleccion, tab: t }, { replace: true });
-  const guardado = (activo, mensaje) => { setModal(null); avisar(mensaje || `Se guardó ${activo.nombre}.`); setDetalle(activo); cargarArbol(empresaId); };
+  // Lo que devuelve un cambio trae solo los ids de estos dos: se conservan los que ya estaban.
+  const conEnlaces = (a) => setDetalle((prev) => (prev?._id === a._id ? { ...a, reemplazaA: prev.reemplazaA, reemplazadoPor: prev.reemplazadoPor } : a));
+  const guardado = (activo, mensaje) => { setModal(null); avisar(mensaje || `Se guardó ${activo.nombre}.`); conEnlaces(activo); cargarArbol(empresaId); };
   const actual = detalle?._id === seleccion ? detalle : null;
 
   return (
@@ -83,10 +86,16 @@ export default function Activos() {
               <button type="button" onClick={() => setModal({ tipo: "importar" })} className="text-sm text-blue-600 hover:underline">Importar Excel</button>
             )}
           </div>
-          <BuscadorEmpresa empresas={empresas} valor={empresaId} onElegir={(id) => { setBusqueda(""); setErrores({}); setParams({ empresa: id }); }} />
+          <BuscadorEmpresa empresas={empresas} valor={empresaId} onElegir={(id) => { setBusqueda(""); setSituacion(""); setErrores({}); setParams({ empresa: id }); }} />
           {empresaId && (
             <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar en el árbol"
               placeholder="Buscar por nombre, código, TAG o serie" className="input-field" />
+          )}
+          {(situacion || activos.some((a) => a.situacionModelo)) && (
+            <select value={situacion} onChange={(e) => setSituacion(e.target.value)} aria-label="Situación del modelo" className="input-field">
+              <option value="">Situación del modelo: todas</option>
+              {Object.entries(SITUACIONES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
           )}
         </div>
         <div className="flex-1 overflow-y-auto p-2">
@@ -97,8 +106,8 @@ export default function Activos() {
           {empresa && plantas.length === 0 && (
             <p className="text-sm text-gray-500 p-3">Esta empresa no tiene plantas. Agrégalas en Empresas para armar su árbol.</p>
           )}
-          {busqueda && visible.length === 0 && plantas.length > 0 && <p className="text-sm text-gray-500 p-3">Nada coincide con la búsqueda.</p>}
-          {!cargando && <ArbolActivos key={empresaId} arbol={visible} seleccion={seleccion} onElegir={elegir} desplegarTodo={!!busqueda.trim()} ruta={camino.map((n) => n._id)} />}
+          {(busqueda || situacion) && visible.length === 0 && plantas.length > 0 && !cargando && <p className="text-sm text-gray-500 p-3">Nada coincide con {situacion ? "el filtro" : "la búsqueda"}.</p>}
+          {!cargando && <ArbolActivos key={empresaId} arbol={visible} seleccion={seleccion} onElegir={elegir} desplegarTodo={!!busqueda.trim() || !!situacion} ruta={camino.map((n) => n._id)} />}
         </div>
       </aside>
 
@@ -125,7 +134,7 @@ export default function Activos() {
         )}
         {!planta && actual && (
           <DetalleActivo key={actual._id} activo={actual} camino={camino} onElegir={elegir} tab={tab} onTab={cambiarTab}
-            onCambio={(a) => { setDetalle(a); if (a.activo !== actual.activo) cargarArbol(empresaId); }}
+            onCambio={(a) => { conEnlaces(a); if (a.activo !== actual.activo) cargarArbol(empresaId); }}
             onAgregar={(clase, lugar) => setModal({ tipo: "nuevo", clase, lugar })}
             onEditar={() => setModal({ tipo: "editar" })} onTrasladar={() => setModal({ tipo: "trasladar" })}
             onEliminado={(a) => { elegir({ _id: a.padre || a.planta }); cargarArbol(empresaId); }} />

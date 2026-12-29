@@ -4,17 +4,18 @@ import { fetchAuth, uploadAuth, mensajeError, getUsuario } from "../utils/fetchA
 import { formatearFecha, formatearFechaHora, fechaHoyLima, aInputFecha } from "../utils/fecha";
 import { abrirODescargar, extension, formatoTamano } from "../utils/archivos";
 import {
-  TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, visibleParaCliente, puedeEditarActivos, puedeEliminarEnActivos,
+  TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, SITUACIONES, valorActual, visibleParaCliente, puedeEditarActivos, puedeEliminarEnActivos,
 } from "../utils/activos";
 import { avisar } from "../utils/avisar";
 import { api, cuandoToca, frecuencia } from "../utils/mantenimiento";
+import { ESTADO_UNO, etapaDe, puedeVerProyectos, ROLES_CREAN } from "../utils/proyectos";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import ErrorCarga from "./ErrorCarga";
 import PromptAccion from "./PromptAccion";
 import { money } from "./detalleShared";
 import { tipoInformePorValor } from "../utils/informesTecnicos";
 
-const TABS = { historial: "Historial", planes: "Planes", contadores: "Contadores", archivos: "Archivos" };
+const TABS = { historial: "Historial", planes: "Planes", proyectos: "Proyectos", contadores: "Contadores", archivos: "Archivos" };
 const NOMBRE_MOVIMIENTO = { traslado: "Traslado", baja: "Baja", alta: "Vuelta al servicio" };
 const numero = (v) => Number(v).toLocaleString("en-US");
 
@@ -121,6 +122,30 @@ function Planes({ activo, planes, puedeAbrir }) {
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+function Proyectos({ activo }) {
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState("");
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    let vigente = true;
+    api(`/proyectos/de-activo/${activo._id}`).then((d) => { if (vigente) { setLista(d); setError(""); } }).catch((e) => { if (vigente) setError(e.message); });
+    return () => { vigente = false; };
+  }, [activo._id, intento]);
+  if (error) return <ErrorCarga mensaje={error} onReintentar={() => setIntento((n) => n + 1)} />;
+  if (!lista) return <p className="text-sm text-gray-500 py-3">Cargando…</p>;
+  if (!lista.length) return <p className="text-sm text-gray-500 py-3">No está en ningún proyecto, ni lo que contiene.</p>;
+  return (
+    <ul className="divide-y divide-gray-100">
+      {lista.map((p) => (
+        <li key={p._id} className="py-3">
+          <p className="text-sm font-medium text-gray-800"><Link to={`/proyectos/${p._id}`} className="text-blue-700 hover:underline">{p.codigo}</Link> {p.titulo}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{p.estado === "activo" ? `En ${etapaDe(p.etapaActual).nombre}` : ESTADO_UNO[p.estado]}, creado el {formatearFecha(p.createdAt)}</p>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -324,7 +349,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
   const rol = getUsuario()?.rol;
   const editar = puedeEditarActivos(rol);
   const eliminar = puedeEliminarEnActivos(rol);
-  const tabs = Object.keys(TABS).filter((t) => t !== "contadores" || activo.tipo !== "nave");
+  const tabs = Object.keys(TABS).filter((t) => (t !== "contadores" || activo.tipo !== "nave") && (t !== "proyectos" || puedeVerProyectos(rol)));
   const tab = tabs.includes(pedida) ? pedida : "historial";
   const lecturas = activo.contadores.reduce((n, c) => n + c.lecturas.length, 0); // una lectura puede crear una OT
   useEffect(() => {
@@ -350,7 +375,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
     enviar(`/activos/${activo._id}/estado`, "PATCH", { activo: habilitar, motivo }, (a) => { onCambio(a); avisar(habilitar ? `${a.nombre} volvió al servicio.` : `${a.nombre} quedó dado de baja.`); });
 
   const ficha = [
-    ["Código", activo.codigo], ["TAG", activo.tag], ["Marca", activo.marca], ["Modelo", activo.modelo], ["N° de serie", activo.serie],
+    ["Código", activo.codigo], ["TAG", activo.tag], ["Marca", activo.marca], ["Modelo", activo.modelo], ["Situación del modelo", SITUACIONES[activo.situacionModelo]], ["N° de serie", activo.serie],
     ["Potencia", activo.potencia], ["Fabricación", activo.fechaFabricacion && formatearFecha(activo.fechaFabricacion)],
     ["Instalación", activo.fechaInstalacion && formatearFecha(activo.fechaInstalacion)],
   ].filter(([, v]) => v);
@@ -383,6 +408,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
             </button>
           ))}
           <button type="button" onClick={onEditar} className={boton}>Editar</button>
+          {activo.activo && ROLES_CREAN.includes(rol) && <Link to={`/proyectos?equipo=${activo._id}`} className={boton}>Iniciar proyecto</Link>}
           {activo.activo && <button type="button" onClick={onTrasladar} className={boton}>Trasladar</button>}
           <button type="button" onClick={() => setAccion(activo.activo ? "baja" : "alta")} className={boton}>{activo.activo ? "Dar de baja" : "Volver al servicio"}</button>
           {eliminar && sinHistorial && <button type="button" onClick={() => setAccion("eliminar")} className="text-sm text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition">Eliminar</button>}
@@ -395,6 +421,9 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
             <div key={k} className="min-w-0"><dt className="text-xs text-gray-500">{k}</dt><dd className="text-sm font-semibold text-gray-800 mt-0.5 break-words">{v}</dd></div>
           ))}
         </dl>
+        {[["Reemplaza a", activo.reemplazaA], ["Reemplazado por", activo.reemplazadoPor]].filter(([, a]) => a?.nombre).map(([n, a]) => (
+          <p key={n} className="text-sm text-gray-600 mt-4">{n} <button type="button" onClick={() => onElegir(a)} className="text-blue-600 hover:underline">{a.nombre} ({a.codigo})</button></p>
+        ))}
         {activo.observaciones && <p className="text-sm text-gray-600 mt-4 whitespace-pre-line">{activo.observaciones}</p>}
       </section>
 
@@ -410,6 +439,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
         {sinMant && ["historial", "planes"].includes(tab) && <ErrorCarga mensaje={`No se cargaron los documentos ni los planes. ${sinMant}`} onReintentar={() => setIntento((n) => n + 1)} />}
         {tab === "historial" && <Historial fallo={!!sinMant} activo={activo} mant={mant} />}
         {tab === "planes" && !(sinMant && !mant) && <Planes activo={activo} planes={mant?.planes} puedeAbrir={editar} />}
+        {tab === "proyectos" && <Proyectos activo={activo} />}
         {tab === "contadores" && <Contadores activo={activo} onCambio={onCambio} />}
         {tab === "archivos" && <Archivos activo={activo} puedeSubir={editar} puedeEliminar={eliminar} onCambio={onCambio} />}
       </section>

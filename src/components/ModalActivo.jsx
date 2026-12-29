@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { aInputFecha } from "../utils/fecha";
-import { TIPOS } from "../utils/activos";
+import { SITUACIONES, TIPOS } from "../utils/activos";
 import { useCambios, useDescartar } from "../utils/useDescartar";
 
 const INP = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400";
-const CAMPOS = ["codigo", "nombre", "tag", "marca", "modelo", "serie", "potencia", "criticidad", "observaciones"];
+const CAMPOS = ["codigo", "nombre", "tag", "marca", "modelo", "serie", "potencia", "criticidad", "situacionModelo", "observaciones"];
 
 function Campo({ label, children, ancho = "" }) {
   return <label className={`block ${ancho}`}><span className="text-xs text-gray-500 block mb-1">{label}</span>{children}</label>;
@@ -77,6 +77,12 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
               </Campo>
               {texto("marca", "Marca")}
               {texto("modelo", "Modelo")}
+              <Campo label="Situación del modelo">
+                <select name="situacionModelo" value={form.situacionModelo} onChange={cambiar} className={INP}>
+                  <option value="">Sin dato</option>
+                  {Object.entries(SITUACIONES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                </select>
+              </Campo>
               {texto("serie", "N° de serie")}
               {texto("potencia", "Potencia")}
               {texto("fechaFabricacion", "Fecha de fabricación", { type: "date" })}

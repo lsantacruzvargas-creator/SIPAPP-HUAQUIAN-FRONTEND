@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ConfirmacionAccion from "../ConfirmacionAccion";
+import CopiarAFicha from "./CopiarAFicha";
 import { Campo } from "../mantenimiento/Modal";
 import { esImagen, extension, formatoTamano } from "../../utils/archivos";
 import { avisar } from "../../utils/avisar";
@@ -117,6 +118,7 @@ export function SubirArchivos({ proyectoId, etapa, tarea, prueba, claseInicial =
 export default function ArchivosProyecto({ proyecto, etapaInicial, cambiar, recargar }) {
   const [etapa, setEtapa] = useState(etapaInicial);
   const [clase, setClase] = useState("");
+  const [porCopiar, setPorCopiar] = useState(null);
   const [porEliminar, setPorEliminar] = useState(null);
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState("");
@@ -153,14 +155,17 @@ export default function ArchivosProyecto({ proyecto, etapaInicial, cambiar, reca
           <h3 className="text-sm font-semibold text-gray-800">{etapaDe(e.clave).nombre}</h3>
           <ul className="divide-y divide-gray-100">
             {lista.map((a) => (
-              <li key={a._id} className="py-3 flex items-start gap-3">
-                <div className="min-w-0 flex-1">
+              <li key={a._id} className="py-3 flex flex-wrap items-start gap-x-4 gap-y-1">
+                <div className="min-w-0 basis-full sm:basis-0 sm:grow">
                   <AbrirArchivo proyectoId={proyecto._id} archivo={a} className="text-sm font-medium" />
                   <p className="text-xs text-gray-500 break-words">
                     {[CLASES[a.clase], a.version && `versión ${a.version}`, formatoTamano(a.tamano), `${a.subidoPor}, ${formatearFecha(a.fecha)}`, a.conPrecios && "con precios"].filter(Boolean).join(" · ")}
                   </p>
                   {a.tarea && tareas.has(a.tarea) && <p className="text-xs text-gray-500 break-words">Tarea: {tareas.get(a.tarea)}</p>}
                 </div>
+                {puede.cambiarEquipos && !a.conPrecios && ["plano", "programa", "parametros", "manual", "foto"].includes(a.clase) && (
+                  <button type="button" onClick={() => setPorCopiar(a)} aria-label={`Copiar ${a.nombre} a la ficha de un equipo`} className="text-sm text-blue-600 hover:underline shrink-0">Copiar al equipo</button>
+                )}
                 {puede.archivos && (puede.noAplicaObligatoria || a.subidoPorId === yo) && (
                   <button type="button" onClick={() => { setError(""); setPorEliminar(a); }} aria-label={`Eliminar ${a.nombre}`} className="text-sm text-red-600 hover:underline shrink-0">Eliminar</button>
                 )}
@@ -169,6 +174,7 @@ export default function ArchivosProyecto({ proyecto, etapaInicial, cambiar, reca
           </ul>
         </div>
       ))}
+      {porCopiar && <CopiarAFicha archivo={porCopiar} proyecto={proyecto} cambiar={cambiar} onClose={() => setPorCopiar(null)} />}
       {porEliminar && (
         <ConfirmacionAccion mensaje={`¿Eliminar "${porEliminar.nombre}"? No se puede deshacer.`} textoConfirmar="Eliminar" procesando={eliminando} error={error}
           onCancelar={() => setPorEliminar(null)} onConfirmar={eliminar} />

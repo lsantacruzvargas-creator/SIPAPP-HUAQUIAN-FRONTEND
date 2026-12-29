@@ -4,6 +4,7 @@ import ErrorCarga from "../components/ErrorCarga";
 import ListaEquipos from "../components/ListaEquipos";
 import ArchivosProyecto from "../components/proyectos/ArchivosProyecto";
 import BitacoraProyecto from "../components/proyectos/BitacoraProyecto";
+import CambiosEquipo from "../components/proyectos/CambiosEquipo";
 import DatosProyecto from "../components/proyectos/DatosProyecto";
 import EtapaProyecto from "../components/proyectos/EtapaProyecto";
 import PruebasProyecto from "../components/proyectos/PruebasProyecto";
@@ -156,10 +157,12 @@ function Detalle({ id }) {
         {tab === "etapa" && <EtapaProyecto key={vista} proyecto={proyecto} clave={vista} personas={personas} cambiar={cambiar} recargar={cargar} onVer={verEtapa} onTab={(t) => ir({ tab: t })} />}
         {tab === "equipos" && (
           <div className="max-w-2xl space-y-3">
+            <h2 className="text-lg font-semibold text-gray-800">Dónde se trabaja</h2>
             <p className="text-sm text-gray-600">Los equipos o lugares del árbol de activos donde se trabaja.</p>
             <ListaEquipos equipos={proyecto.activos.map((a) => ({ ...a, empresa: proyecto.empresa._id }))} empresaId={proyecto.empresa._id} planta={proyecto.plantaNombre} soloPlanta guardado
               editable={proyecto.puede.editar && !guardandoEquipos} vacio="Todavía no se eligió ningún equipo." alQuitar="Dejará de estar en este proyecto; sigue en el árbol." onCambio={guardarEquipos} />
             {guardandoEquipos && <p role="status" className="text-sm text-gray-500">Guardando…</p>}
+            <CambiosEquipo proyecto={proyecto} cambiar={cambiar} />
           </div>
         )}
         {tab === "servicios" && <ServiciosProyecto proyecto={proyecto} cambiar={cambiar} recargar={cargar} />}

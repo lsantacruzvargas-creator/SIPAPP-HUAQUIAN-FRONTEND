@@ -23,6 +23,9 @@ export const CRITICIDAD_CHIP = {
   C: "bg-green-50 text-green-700 border-green-200",
 };
 
+// Si el fabricante todavía lo vende. Lo descontinuado y lo obsoleto son candidatos a reemplazo.
+export const SITUACIONES = { vigente: "Vigente", descontinuado: "Descontinuado", obsoleto: "Obsoleto" };
+
 export const CLASES_ARCHIVO = {
   manual: "Manual", plano: "Plano", programa: "Programa", parametros: "Parámetros", foto: "Foto", otro: "Otro",
 };
@@ -53,6 +56,15 @@ export function armarArbol(plantas, activos) {
     _id: p._id, tipo: "planta", nombre: p.nombre || "Planta sin nombre", codigo: "", activo: true,
     hijos: (hijosDe.get(`planta:${p._id}`) || []).map(conHijos),
   }));
+}
+
+// Deja los nodos con esa situación y el camino hasta ellos.
+export function filtrarSituacion(nodos, situacion) {
+  if (!situacion) return nodos;
+  return nodos.flatMap((n) => {
+    const hijos = filtrarSituacion(n.hijos, situacion);
+    return hijos.length || (n.activo && n.situacionModelo === situacion) ? [{ ...n, hijos }] : [];
+  });
 }
 
 // Deja los nodos que coinciden, con el camino hasta ellos y todo lo que contienen.

@@ -68,3 +68,8 @@ export const resumenEnlace = ({ ots, equiposSumados, equiposOtraPlanta }) => {
     equiposOtraPlanta && `${cuantos(equiposOtraPlanta, "equipo es", "equipos son")} de otra planta y no se ${equiposOtraPlanta === 1 ? "agregó" : "agregaron"}.`,
   ].filter(Boolean).join(" ");
 };
+
+export const tituloCambio = ({ accion, activo, nuevo }) => {
+  const viejo = activo?.nombre || "un equipo";
+  return { instalar: `Instalar ${nuevo?.nombre}`, reemplazar: nuevo?.nombre === viejo ? `Reemplazar ${viejo}` : `Reemplazar ${viejo} por ${nuevo?.nombre}`, retirar: `Retirar ${viejo}` }[accion];
+};

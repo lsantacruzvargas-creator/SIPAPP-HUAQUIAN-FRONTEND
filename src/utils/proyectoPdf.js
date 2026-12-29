@@ -144,6 +144,17 @@ export async function descargarInforme(proyecto) {
     columnStyles: { 1: { cellWidth: 35 }, 2: { cellWidth: 35 } },
   });
 
+  const cambios = proyecto.cambios.filter((c) => c.estado === "registrado");
+  if (cambios.length) {
+    const equipo = (a) => (a ? [a.nombre, a.codigo && `(${a.codigo})`].filter(Boolean).join(" ") : "");
+    pdf.seccion("Cambios de equipo");
+    pdf.tabla({
+      head: [["Fecha", "Sale", "Entra", "Marca, modelo y serie"]],
+      body: cambios.map((c) => [fechaYMD(c.fecha), txt(equipo(c.activo)), txt(equipo(c.activoNuevo)), txt([c.nuevo?.marca, c.nuevo?.modelo, c.nuevo?.serie].filter(Boolean).join(", "))]),
+      columnStyles: { 0: { cellWidth: 24 } },
+    });
+  }
+
   for (const clase of Object.keys(PRUEBAS)) {
     const cerradas = pruebasDe(proyecto, clase).filter((p) => p.estado === "cerrada").sort((a, b) => new Date(a.cerradaEn) - new Date(b.cerradaEn));
     for (const p of cerradas) {

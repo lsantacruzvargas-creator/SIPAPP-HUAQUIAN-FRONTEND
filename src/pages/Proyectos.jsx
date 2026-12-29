@@ -16,7 +16,7 @@ export default function Proyectos() {
   const estado = ESTADOS[params.get("estado")] ? params.get("estado") : "activo";
   const [lista, setLista] = useState({ estado: "", proyectos: null, conteo: {} });
   const [error, setError] = useState("");
-  const [creando, setCreando] = useState(false);
+  const [creando, setCreando] = useState(!!params.get("equipo")); // desde la ficha de un equipo
   const crea = ROLES_CREAN.includes(getUsuario()?.rol);
 
   const cargar = useCallback((cual, vigente = () => true) => api(`/proyectos?estado=${cual}`)
@@ -61,7 +61,7 @@ export default function Proyectos() {
         <ListaProyectos proyectos={lista.estado === estado ? lista.proyectos : null} estado={estado} params={params} filtrar={filtrar} volver={search}
           onNuevo={crea ? () => setCreando(true) : undefined} />
       )}
-      {creando && <ModalNuevoProyecto onClose={() => setCreando(false)} onListo={creado} />}
+      {creando && <ModalNuevoProyecto equipo={params.get("equipo")} onClose={() => { setCreando(false); filtrar({ equipo: "" }); }} onListo={creado} />}
     </div>
   );
 }

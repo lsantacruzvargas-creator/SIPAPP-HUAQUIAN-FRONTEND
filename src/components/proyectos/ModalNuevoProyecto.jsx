@@ -27,7 +27,8 @@ function TareasDePlantilla({ plantilla }) {
   );
 }
 
-export default function ModalNuevoProyecto({ onClose, onListo }) {
+// `equipo`: id del activo desde el que se inició; llega con su cliente y su planta ya puestos.
+export default function ModalNuevoProyecto({ equipo, onClose, onListo }) {
   const yo = getUsuario();
   // Un doble clic o un reintento tras una falla de red no crea dos proyectos.
   const [claveCreacion] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -40,9 +41,12 @@ export default function ModalNuevoProyecto({ onClose, onListo }) {
   const [eligiendo, setEligiendo] = useState(false);
   const poner = (cambios) => setF((prev) => ({ ...prev, ...cambios }));
 
-  const cargar = useCallback(() => Promise.all([api("/empresas"), api("/proyectos/personas"), api("/plantillas-proyecto")])
-    .then(([empresas, personas, plantillas]) => { setApoyo({ empresas, personas: personas.filter((p) => ROLES_CREAN.includes(p.rol)), plantillas: plantillas.filter((p) => p.activa) }); setError(""); })
-    .catch((e) => setError(e.message)), []);
+  const cargar = useCallback(() => Promise.all([api("/empresas"), api("/proyectos/personas"), api("/plantillas-proyecto"), equipo ? api(`/activos/${equipo}`) : null])
+    .then(([empresas, personas, plantillas, activo]) => {
+      const empresa = activo && empresas.find((e) => e._id === activo.empresa);
+      if (empresa) setF((prev) => ({ ...prev, empresa, planta: activo.planta, activos: [activo] }));
+      setApoyo({ empresas, personas: personas.filter((p) => ROLES_CREAN.includes(p.rol)), plantillas: plantillas.filter((p) => p.activa) }); setError(""); })
+    .catch((e) => setError(e.message)), [equipo]);
   useEffect(() => { cargar(); return olvidarLocal; }, [cargar]);
 
   const plantas = f.empresa?.plantas || [];

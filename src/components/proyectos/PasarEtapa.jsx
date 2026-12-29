@@ -5,7 +5,7 @@ import { cuantos, ETAPAS, etapaDe, numeroEtapa } from "../../utils/proyectos";
 import ModalMotivo from "./ModalMotivo";
 
 // Dónde se resuelve cada condición; "comercial" es lo que ve un técnico, que no puede hacer nada con ella.
-const TAB_DE = { equipos: "equipos", conformidad: "archivos", cotizacion: "servicios", oc: "servicios", ots: "servicios", acta: "pruebas" };
+const TAB_DE = { equipos: "equipos", conformidad: "archivos", cotizacion: "servicios", oc: "servicios", ots: "servicios", acta: "pruebas", cambios: "equipos" };
 const irATarea = (id) => {
   const casilla = document.getElementById(`tarea-${id}`);
   casilla?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -21,6 +21,7 @@ export default function PasarEtapa({ proyecto, cambiar, onVer, onTab }) {
   const siguiente = ETAPAS[n + 1];
   const anterior = ETAPAS[n - 1];
   const verbo = siguiente ? `Pasar a ${siguiente.nombre}` : "Terminar el proyecto";
+  const etapaActualSinPlan = !siguiente && proyecto.sinPlan.length > 0; // al terminar se avisa, no se impide
   const tareaDe = (id) => proyecto.etapas[n].tareas.find((t) => t._id === id);
   const opcionales = proyecto.etapas[n].tareas.filter((t) => t.estado === "pendiente" && !t.obligatoria).length;
 
@@ -80,6 +81,7 @@ export default function PasarEtapa({ proyecto, cambiar, onVer, onTab }) {
         <ConfirmacionAccion textoConfirmar={siguiente ? "Pasar de etapa" : "Terminar"} procesando={procesando} error={error} onCancelar={() => setAbierto("")} onConfirmar={confirmar}
           mensaje={[
             siguiente ? `El proyecto pasará de ${etapaDe(desde).nombre} a ${siguiente.nombre}.` : "El proyecto quedará terminado y ya no se podrá modificar.",
+            etapaActualSinPlan ? `Sin plan preventivo: ${proyecto.sinPlan.join(", ")}.` : "",
             opcionales ? `${opcionales === 1 ? "Queda" : "Quedan"} ${cuantos(opcionales, "tarea opcional", "tareas opcionales")} sin marcar.` : "",
           ].filter(Boolean).join(" ")} />
       )}
