@@ -81,7 +81,7 @@ export default function ModalImportarActivos({ empresa, onClose, onImportado }) 
             <input type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { if (e.target.files[0]) leer(e.target.files[0]); e.target.value = ""; }} />
             {archivo ? <><strong className="text-gray-700">{archivo}</strong>{filas.length > 0 && `: ${filas.length} ${filas.length === 1 ? "fila" : "filas"}`}</> : "Haz clic para elegir tu archivo Excel"}
           </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           {errores.length > 0 && (
             <ul className="rounded-xl bg-red-50 border border-red-100 p-3 max-h-48 overflow-y-auto text-xs text-red-700 space-y-1">
               {errores.map((e, i) => <li key={i}><strong>Fila {e.fila}:</strong> {e.motivo}</li>)}

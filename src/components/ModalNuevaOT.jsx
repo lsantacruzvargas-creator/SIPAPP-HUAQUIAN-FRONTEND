@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-import { fetchAuth } from "../utils/fetchAuth";
+import { fetchAuth, mensajeError } from "../utils/fetchAuth";
+import { avisar } from "../utils/avisar";
+import { useDescartar } from "../utils/useDescartar";
 import SelectorEmpresas from "./SelectorEmpresas";
 import ListaEquipos from "./ListaEquipos";
 
@@ -44,6 +46,8 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
   const [empresasOpen, setEmpresasOpen] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [tocado, setTocado] = useState(false);
+  const { cerrar, dialogo } = useDescartar(tocado, onClose);
   const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
   const [listaEmpresaAbierta, setListaEmpresaAbierta] = useState(false);
 
@@ -139,29 +143,27 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
     };
     if (!body.empresa) delete body.empresa;
 
-    const res = await fetchAuth("/ordenes-trabajo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (res.ok) {
-      const nueva = await res.json();
-      onCreada?.(nueva);
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setError(data.mensaje || "Error al crear la Orden de Trabajo");
-      setGuardando(false);
+    try {
+      const res = await fetchAuth("/ordenes-trabajo", { method: "POST", body: JSON.stringify(body) });
+      if (res.ok) {
+        const nueva = await res.json();
+        avisar(`Se creó la OT ${nueva.numeroOT || nueva.codigo}.`);
+        return onCreada?.(nueva);
+      }
+      setError(await mensajeError(res, "No se pudo crear la Orden de Trabajo."));
+    } catch {
+      setError("No hay conexión con el servidor. Lo que escribiste sigue aquí: intenta de nuevo.");
     }
+    setGuardando(false);
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onChange={() => setTocado(true)}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-800">Crear Orden de Trabajo</h3>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700 text-xl leading-none">
+          <button type="button" onClick={cerrar} className="text-gray-400 hover:text-gray-700 text-xl leading-none">
             ✕
           </button>
         </div>
@@ -364,11 +366,11 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
             <textarea name="observaciones" value={form.observaciones} onChange={handleChange} rows={3} className={`${INP} resize-none`} />
           </div>
 
-          {error && <p className="text-xs text-red-500">{error}</p>}
         </div>
 
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100">
-          <button type="button" onClick={onClose} className="text-sm border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100">
+          {error && <p role="alert" className="text-sm text-red-600 mr-auto">{error}</p>}
+          <button type="button" onClick={cerrar} className="text-sm border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition">
             Cancelar
           </button>
           <button
@@ -382,6 +384,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
         </div>
       </div>
 
+      {dialogo}
       {empresasOpen && (
         <SelectorEmpresas
           empresas={empresas}

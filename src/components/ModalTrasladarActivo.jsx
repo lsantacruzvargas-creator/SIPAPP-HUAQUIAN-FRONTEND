@@ -46,7 +46,7 @@ export default function ModalTrasladarActivo({ activo, arbol, onClose, onGuardad
             <span className="text-xs text-gray-500 block mb-1">Motivo (opcional)</span>
             <input value={motivo} onChange={(e) => setMotivo(e.target.value)} className="input-field" />
           </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <div className="flex items-center justify-end gap-3">
             <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
             <button type="button" onClick={trasladar} disabled={!destino || guardando} className="btn-primary disabled:opacity-50">

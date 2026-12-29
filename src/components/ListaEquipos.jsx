@@ -3,14 +3,18 @@ import { Link } from "react-router-dom";
 import { puedeVerActivos } from "../utils/activos";
 import { getUsuario } from "../utils/fetchAuth";
 import { api } from "../utils/mantenimiento";
+import ConfirmacionAccion from "./ConfirmacionAccion";
 import SelectorActivos from "./SelectorActivos";
 
 // Equipos de un documento, con su botón para elegirlos del árbol. No guarda: avisa por `onCambio`.
-// `enlazar`: cada equipo abre su ficha (no en formularios sin guardar, donde se perdería lo escrito).
-export default function ListaEquipos({ equipos, empresaId, planta, editable = true, enlazar = false, vacio = "Sin equipos elegidos.", onCambio }) {
+// `guardado`: el documento ya existe. Cada equipo abre su ficha (en un formulario sin guardar se perdería
+// lo escrito) y quitar uno, que se guarda al instante, pide confirmación.
+export default function ListaEquipos({ equipos, empresaId, planta, editable = true, guardado = false, vacio = "Sin equipos elegidos.", onCambio }) {
   const [empresa, setEmpresa] = useState(null); // abierta en el selector
   const [error, setError] = useState("");
-  const conEnlace = enlazar && puedeVerActivos(getUsuario()?.rol);
+  const [porQuitar, setPorQuitar] = useState(null);
+  const quitar = (a) => { setPorQuitar(null); onCambio(equipos.filter((e) => e._id !== a._id)); };
+  const conEnlace = guardado && puedeVerActivos(getUsuario()?.rol);
 
   const abrir = async () => {
     setError("");
@@ -39,7 +43,7 @@ export default function ListaEquipos({ equipos, empresaId, planta, editable = tr
                 <p className="text-xs text-gray-500 break-words">{[a.codigo, a.ruta].filter(Boolean).join(", en ")}</p>
               </div>
               {editable && (
-                <button type="button" onClick={() => onCambio(equipos.filter((e) => e._id !== a._id))} aria-label={`Quitar ${a.nombre}`}
+                <button type="button" onClick={() => (guardado ? setPorQuitar(a) : quitar(a))} aria-label={`Quitar ${a.nombre}`}
                   className="text-gray-400 hover:text-red-600 leading-none p-1">✕</button>
               )}
             </li>
@@ -50,6 +54,10 @@ export default function ListaEquipos({ equipos, empresaId, planta, editable = tr
         ? <button type="button" onClick={abrir} className="text-sm text-blue-600 hover:underline">{equipos.length ? "Cambiar equipos" : "+ Elegir del árbol"}</button>
         : <p className="text-xs text-gray-500">Elige primero una empresa registrada.</p>)}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {porQuitar && (
+        <ConfirmacionAccion mensaje={`¿Quitar ${porQuitar.nombre}? Este documento dejará de aparecer en su historial.`} textoConfirmar="Quitar"
+          onCancelar={() => setPorQuitar(null)} onConfirmar={() => quitar(porQuitar)} />
+      )}
       {empresa && (
         <SelectorActivos empresa={empresa} planta={planta} elegidos={equipos.map((a) => a._id)} onClose={() => setEmpresa(null)}
           onListo={(lista) => { setEmpresa(null); onCambio(lista); }} />

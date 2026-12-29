@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { fechaHoyLima } from "../../utils/fecha";
 import { nombreEmpresa } from "../../utils/activos";
+import { avisar } from "../../utils/avisar";
 import { api, cuandoToca, fechaYMD, frecuencia, nombreUnidad, numero } from "../../utils/mantenimiento";
 import { usePaginacion } from "../../utils/usePaginacion";
 import ConfirmacionAccion from "../ConfirmacionAccion";
+import ErrorCarga from "../ErrorCarga";
 import Paginacion from "../Paginacion";
 import PromptAccion from "../PromptAccion";
 import { EstadoActivo } from "./Listado";
@@ -26,13 +28,13 @@ const estadoCiclo = (c) => {
 export default function DetallePlan({ id, onVolver, onEditar }) {
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState("");
-  const [aviso, setAviso] = useState("");
+  const navegar = useNavigate();
   const [accion, setAccion] = useState(null); // { tipo: "omitir" | "generar" | "eliminar", ciclo }
   const [hasta, setHasta] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [equipo, setEquipo] = useState("");
 
-  const cargar = useCallback(() => api(`/mantenimiento/planes/${id}`).then(setPlan).catch((e) => setError(e.message)), [id]);
+  const cargar = useCallback(() => api(`/mantenimiento/planes/${id}`).then((d) => { setPlan(d); setError(""); }).catch((e) => setError(e.message)), [id]);
   useEffect(() => { cargar(); }, [cargar]);
 
   const hoy = fechaHoyLima();
@@ -42,32 +44,47 @@ export default function DetallePlan({ id, onVolver, onEditar }) {
 
   const hacer = async (fn) => {
     setOcupado(true);
-    setError("");
-    setAviso("");
-    try { await fn(); } catch (e) { setError(e.message); }
+    try { await fn(); } catch (e) { avisar(e.message, { error: true }); }
     setOcupado(false);
     setAccion(null);
+  };
+  const avisarCreadas = (creadas, resto = "") => {
+    const [ot] = creadas;
+    avisar([creadas.length === 0 ? "No había OT por crear en ese período." : creadas.length === 1 ? `Se creó la OT ${ot.numeroOT}.` : `Se crearon ${creadas.length} OT.`, resto].filter(Boolean).join(" "),
+      creadas.length === 1 ? { accion: { texto: "Abrir", hacer: () => navegar(`/ordenes-trabajo?ot=${ot._id}`) } } : {});
   };
   const generarUno = (c) => hacer(async () => {
     const r = await api(`/mantenimiento/planes/${id}/generar`, "POST", { clave: c.clave });
     setPlan(r.plan);
-    setAviso(`Se creó la OT ${r.creadas[0].numeroOT}.`);
+    avisarCreadas(r.creadas);
   });
   const generarHasta = async () => {
     const r = await api(`/mantenimiento/planes/${id}/generar`, "POST", { hasta });
     setPlan(r.plan);
     setAccion(null);
-    setError("");
     const motivos = [...new Set(r.bloqueadas.map((b) => b.motivo))];
-    setAviso([
-      r.creadas.length === 0 ? "No había OT por crear en ese período." : r.creadas.length === 1 ? `Se creó la OT ${r.creadas[0].numeroOT}.` : `Se crearon ${r.creadas.length} OT.`,
-      r.bloqueadas.length > 0 && `${r.bloqueadas.length} no se ${r.bloqueadas.length === 1 ? "creó" : "crearon"}: ${motivos.slice(0, 3).join(" ")}`,
-    ].filter(Boolean).join(" "));
+    avisarCreadas(r.creadas, r.bloqueadas.length > 0 && `${r.bloqueadas.length} no se ${r.bloqueadas.length === 1 ? "creó" : "crearon"}: ${motivos.slice(0, 3).join(" ")}`);
   };
-  const omitir = (c, omitirlo, motivo) => hacer(async () => setPlan(await api(`/mantenimiento/planes/${id}/omitir`, "PATCH", { clave: c.clave, omitir: omitirlo, motivo })));
-  const cambiarActivo = () => hacer(async () => setPlan(await api(`/mantenimiento/planes/${id}`, "PUT", { activo: !plan.activo })));
+  const omitir = (c, omitirlo, motivo) => hacer(async () => {
+    setPlan(await api(`/mantenimiento/planes/${id}/omitir`, "PATCH", { clave: c.clave, omitir: omitirlo, motivo }));
+    avisar(omitirlo ? "Mantenimiento omitido." : "Mantenimiento reactivado.");
+  });
+  const cambiarActivo = () => hacer(async () => {
+    setPlan(await api(`/mantenimiento/planes/${id}`, "PUT", { activo: !plan.activo }));
+    avisar(plan.activo ? `${plan.codigo} desactivado: ya no crea OT.` : `${plan.codigo} activado.`);
+  });
 
-  if (!plan) return <p className={`text-sm p-6 ${error ? "text-red-600" : "text-gray-500"}`}>{error || "Cargando…"}</p>;
+  if (!plan) {
+    return (
+      <div className="space-y-4">
+        <button type="button" onClick={onVolver} className="text-sm text-blue-600 hover:underline">← Planes preventivos</button>
+        {error ? <ErrorCarga mensaje={error} onReintentar={cargar} /> : <p className="text-sm p-3 text-gray-500">Cargando…</p>}
+      </div>
+    );
+  }
+  // Lo mismo que elige el servidor al generar. El calendario llega a 12 meses: más allá puede haber más.
+  const porCrear = plan.ciclos.filter((c) => !c.orden && !c.omitida && !c.suprimida && !c.superada && (c.toca || (plan.dimension === "tiempo" && c.fecha <= hasta))).length;
+  const masAlla = plan.dimension === "tiempo" && hasta > `${Number(hoy.slice(0, 4)) + 1}${hoy.slice(4)}`;
   const nombrePlanta = (a) => plan.empresa?.plantas?.find((p) => p._id === a.planta)?.nombre || "";
   const posicion = new Map(plan.posiciones.map((p) => [p._id, p]));
   const unidad = plan.paquetes[0].unidad;
@@ -93,8 +110,6 @@ export default function DetallePlan({ id, onVolver, onEditar }) {
           {!plan.tieneOrdenes && <button type="button" onClick={() => setAccion({ tipo: "eliminar" })} className="text-sm text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50">Eliminar</button>}
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {aviso && <p role="status" className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{aviso}</p>}
 
       <section className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <h3 className="text-sm font-semibold text-gray-800 mb-2">Equipos</h3>
@@ -143,10 +158,14 @@ export default function DetallePlan({ id, onVolver, onEditar }) {
       </section>
 
       {accion?.tipo === "omitir" && <PromptAccion titulo={`Omitir el mantenimiento de ${posicion.get(accion.ciclo.posicion)?.activo?.nombre}: ${cuandoToca(accion.ciclo, unidad)}`} procesando={ocupado} textoConfirmar="Omitir" onCancelar={() => setAccion(null)} onConfirmar={(motivo) => omitir(accion.ciclo, true, motivo)} />}
-      {accion?.tipo === "eliminar" && <ConfirmacionAccion mensaje={`¿Eliminar el plan ${plan.codigo}? No se puede deshacer.`} textoConfirmar="Eliminar" procesando={ocupado} onCancelar={() => setAccion(null)} onConfirmar={() => hacer(async () => { await api(`/mantenimiento/planes/${id}`, "DELETE"); onVolver(); })} />}
+      {accion?.tipo === "eliminar" && <ConfirmacionAccion mensaje={`¿Eliminar el plan ${plan.codigo}? No se puede deshacer.`} textoConfirmar="Eliminar" procesando={ocupado} onCancelar={() => setAccion(null)} onConfirmar={() => hacer(async () => { await api(`/mantenimiento/planes/${id}`, "DELETE"); avisar(`Se eliminó el plan ${plan.codigo}.`); onVolver(); })} />}
       {accion?.tipo === "generar" && (
         <Modal ancho="max-w-md" titulo="Generar OT" textoGuardar="Generar" detalle={plan.dimension === "tiempo" ? "Crea ahora las OT de todos los equipos hasta la fecha que elijas." : "Crea las OT de los equipos que ya llegaron a su lectura."} onClose={() => setAccion(null)} onGuardar={generarHasta}>
           {plan.dimension === "tiempo" ? <Campo label="Hasta"><input type="date" required autoFocus value={hasta} onChange={(e) => setHasta(e.target.value)} className="input-field" /></Campo> : <p className="text-sm text-gray-600">Los demás se crearán cuando se registre la lectura que corresponde.</p>}
+          <p role="status" className="text-sm font-medium text-gray-800">
+            {porCrear === 0 ? "No hay OT por crear" : porCrear === 1 ? "Se creará 1 OT" : `Se crearán hasta ${porCrear} OT`}{masAlla ? " en los próximos 12 meses, y puede haber más después." : "."}
+            {plan.sujetoACierre && porCrear > 0 && " Las que esperan el cierre de una anterior no se crean todavía."}
+          </p>
         </Modal>
       )}
     </div>

@@ -590,7 +590,7 @@ export default function ListaOrdenesTrabajo() {
             name="busqueda"
             value={filtros.busqueda}
             onChange={handleFiltro}
-            placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
+            placeholder={esTecnicoRol ? "Buscar por N° OT, título o empresa…" : "Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"}
             className={`${SELECT} w-full`}
           />
         }

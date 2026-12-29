@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { avisar } from "../../utils/avisar";
 import { api, UNIDADES, frecuencia } from "../../utils/mantenimiento";
+import BotonEliminar from "./BotonEliminar";
 import Modal, { Campo } from "./Modal";
 import Listado, { EstadoActivo } from "./Listado";
 
@@ -15,11 +17,9 @@ function ModalEstrategia({ estrategia, onClose, onListo }) {
     const body = { ...f, paquetes: f.paquetes.map((p) => ({ _id: p._id, nombre: p.nombre, valor: Number(p.valor), unidad: p.unidad, jerarquia: Number(p.jerarquia) })) };
     onListo(await api(estrategia ? `/mantenimiento/estrategias/${estrategia._id}` : "/mantenimiento/estrategias", estrategia ? "PUT" : "POST", body));
   };
-  const eliminar = async () => { await api(`/mantenimiento/estrategias/${estrategia._id}`, "DELETE"); onListo(null); };
-  const [errorEliminar, setErrorEliminar] = useState("");
 
   return (
-    <Modal titulo={estrategia ? `Editar ${estrategia.codigo}` : "Nueva estrategia"} detalle="Cada cuánto se hace el mantenimiento." onClose={onClose} onGuardar={guardar}>
+    <Modal valores={f} titulo={estrategia ? `Editar ${estrategia.codigo}` : "Nueva estrategia"} detalle="Cada cuánto se hace el mantenimiento." onClose={onClose} onGuardar={guardar}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Campo label="Nombre"><input autoFocus required maxLength={160} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className="input-field" /></Campo>
         <Campo label="Se mide por">
@@ -56,27 +56,26 @@ function ModalEstrategia({ estrategia, onClose, onListo }) {
           <p className="text-xs text-gray-500">Los planes ya creados conservan la frecuencia que tenían.</p>
           <div className="flex items-center justify-between gap-4">
             <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={f.activo} onChange={(e) => setF({ ...f, activo: e.target.checked })} />Disponible para planes nuevos</label>
-            <button type="button" onClick={() => eliminar().catch((e) => setErrorEliminar(e.message))} className="text-sm text-red-600 hover:underline">Eliminar</button>
+            <BotonEliminar que={`la estrategia ${estrategia.codigo} ${estrategia.nombre}`} ruta={`/mantenimiento/estrategias/${estrategia._id}`} onListo={() => onListo(null)} />
           </div>
-          {errorEliminar && <p role="alert" className="text-sm text-red-600">{errorEliminar}</p>}
         </div>
       )}
     </Modal>
   );
 }
 
-export default function Estrategias({ datos, recargar }) {
+export default function Estrategias({ datos, error, recargar }) {
   const [modal, setModal] = useState(null);
   return (
     <>
-      <Listado explicacion="Definen cada cuánto se hace un mantenimiento. Sirven para cualquier cliente." nuevo="+ Nueva estrategia" onNuevo={() => setModal({})}
+      <Listado error={error} recargar={recargar} buscarPor="código o nombre" explicacion="Definen cada cuánto se hace un mantenimiento. Sirven para cualquier cliente." nuevo="+ Nueva estrategia" onNuevo={() => setModal({})}
         filas={datos} texto={(e) => `${e.codigo} ${e.nombre}`} onAbrir={(e) => setModal({ e })} vacio="Todavía no hay estrategias. Solo las necesitas si un plan combina varias frecuencias."
         columnas={[
           ["Código", (e) => e.codigo], ["Nombre", (e) => e.nombre],
           ["Paquetes", (e) => e.paquetes.map((p) => `${p.nombre}: ${frecuencia(p).toLowerCase()}`).join(". ")],
           ["Estado", (e) => <EstadoActivo activo={e.activo} />],
         ]} />
-      {modal && <ModalEstrategia estrategia={modal.e} onClose={() => setModal(null)} onListo={() => { setModal(null); recargar(); }} />}
+      {modal && <ModalEstrategia estrategia={modal.e} onClose={() => setModal(null)} onListo={(e) => { setModal(null); if (e) avisar(`Se guardó la estrategia ${e.codigo}.`); recargar(); }} />}
     </>
   );
 }

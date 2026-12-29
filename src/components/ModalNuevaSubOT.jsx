@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-import { fetchAuth } from "../utils/fetchAuth";
+import { fetchAuth, mensajeError } from "../utils/fetchAuth";
+import { avisar } from "../utils/avisar";
+import { useDescartar } from "../utils/useDescartar";
 import { api } from "../utils/mantenimiento";
 import { INP } from "../utils/cotizacionItems";
 
@@ -38,6 +40,8 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
   const [elegidos, setElegidos] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [tocado, setTocado] = useState(false);
+  const { cerrar, dialogo } = useDescartar(tocado, onClose);
 
   useEffect(() => {
     api(`/vinculos/ot/${padre._id}`).then((lista) => { setEquipos(lista); setElegidos(lista.map((e) => e._id)); }).catch((e) => setError(e.message));
@@ -62,23 +66,22 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
     if (!body.personalAsignado) delete body.personalAsignado;
     if (!body.fechaEntrega) delete body.fechaEntrega;
 
-    const res = await fetchAuth(`/ordenes-trabajo/${padre._id}/sub-ot`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (res.ok) {
-      onCreada(await res.json());
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setError(data.mensaje || "No se pudo crear la Sub-OT.");
+    try {
+      const res = await fetchAuth(`/ordenes-trabajo/${padre._id}/sub-ot`, { method: "POST", body: JSON.stringify(body) });
+      if (res.ok) {
+        const nueva = await res.json();
+        avisar(`Se creó la Sub-OT ${nueva.numeroOT || nueva.codigo}.`);
+        return onCreada(nueva);
+      }
+      setError(await mensajeError(res, "No se pudo crear la Sub-OT."));
+    } catch {
+      setError("No hay conexión con el servidor. Lo que escribiste sigue aquí: intenta de nuevo.");
     }
     setGuardando(false);
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onChange={() => setTocado(true)}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
@@ -86,7 +89,7 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
             <h3 className="font-semibold text-gray-800">Nueva Sub-OT</h3>
             <p className="text-xs text-gray-400 font-mono mt-0.5">Sub-OT de {padre.numeroOT || padre.codigo}</p>
           </div>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
+          <button type="button" onClick={cerrar} className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -227,11 +230,11 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
               rows={2} className={`w-full ${INP} resize-none`} />
           </div>
 
-          {error && <p className="text-xs text-red-500">{error}</p>}
         </div>
 
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
-          <button type="button" onClick={onClose}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
+          {error && <p role="alert" className="text-sm text-red-600 mr-auto">{error}</p>}
+          <button type="button" onClick={cerrar}
             className="text-sm border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition">
             Cancelar
           </button>
@@ -241,6 +244,7 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
           </button>
         </div>
       </div>
+      {dialogo}
     </div>
   );
 }

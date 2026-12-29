@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { avisar, olvidarLocal } from "../../utils/avisar";
 import { api, numero } from "../../utils/mantenimiento";
 import SelectorMateriales from "../SelectorMateriales";
+import BotonEliminar from "./BotonEliminar";
 import Modal, { Campo } from "./Modal";
 import Listado, { EstadoActivo } from "./Listado";
 
@@ -16,10 +18,26 @@ function ModalHoja({ hoja, estrategias, especialidades, onClose, onListo }) {
     recursos: hoja ? hoja.recursos.map((r) => ({ ...r, clave: r._id })) : [],
   }));
   const [buscando, setBuscando] = useState(false);
-  const [errorEliminar, setErrorEliminar] = useState("");
+  useEffect(() => olvidarLocal, []);
   const estrategia = estrategias.find((e) => e._id === f.estrategia);
   const cambiar = (lista, i, cambio) => setF({ ...f, [lista]: f[lista].map((x, j) => (i === j ? { ...x, ...cambio } : x)) });
-  const quitar = (lista, i) => setF({ ...f, [lista]: f[lista].filter((_, j) => j !== i) });
+  // Lo quitado vuelve a su lugar con Deshacer, sin tocar lo que se haya escrito después.
+  const quitar = (lista, i) => {
+    const uno = f[lista][i];
+    setF({ ...f, [lista]: f[lista].filter((_, j) => j !== i) });
+    if (uno.actividad || uno.descripcion) {
+      avisar(`Se quitó "${(uno.actividad || uno.descripcion).slice(0, 60)}".`, { accion: { local: true, texto: "Deshacer", hacer: () => setF((a) => ({ ...a, [lista]: [...a[lista].slice(0, i), uno, ...a[lista].slice(i)] })) } });
+    }
+  };
+  // Los paquetes son de cada estrategia: al cambiarla, las marcas de las tareas ya no valen.
+  const cambiarEstrategia = (e) => {
+    const { estrategia: antes, tareas } = f;
+    setF({ ...f, estrategia: e.target.value, tareas: tareas.map((t) => ({ ...t, paquetes: [] })) });
+    const marcadas = new Map(tareas.filter((t) => t.paquetes.length).map((t) => [t.clave, t.paquetes]));
+    if (!marcadas.size) return;
+    avisar(`Se quitaron los paquetes marcados en ${marcadas.size === 1 ? "1 tarea" : `${marcadas.size} tareas`}.`, { accion: { local: true, texto: "Deshacer", hacer: () =>
+      setF((a) => ({ ...a, estrategia: antes, tareas: a.tareas.map((t) => ({ ...t, paquetes: marcadas.get(t.clave) || [] })) })) } });
+  };
   const mover = (i, paso) => {
     const tareas = [...f.tareas];
     [tareas[i], tareas[i + paso]] = [tareas[i + paso], tareas[i]];
@@ -29,15 +47,14 @@ function ModalHoja({ hoja, estrategias, especialidades, onClose, onListo }) {
     const body = { ...f, estrategia: f.estrategia || null, tareas: f.tareas.map((t) => ({ ...t, minutos: Number(t.minutos), tecnicos: Number(t.tecnicos) })), recursos: f.recursos.map((r) => ({ ...r, cantidad: Number(r.cantidad) })) };
     onListo(await api(hoja ? `/mantenimiento/hojas-ruta/${hoja._id}` : "/mantenimiento/hojas-ruta", hoja ? "PUT" : "POST", body));
   };
-  const eliminar = () => api(`/mantenimiento/hojas-ruta/${hoja._id}`, "DELETE").then(() => onListo(null)).catch((e) => setErrorEliminar(e.message));
 
   return (
     <>
-      <Modal ancho="max-w-4xl" titulo={hoja ? `Editar ${hoja.codigo}` : "Nueva hoja de ruta"} detalle="Qué se hace en el mantenimiento. Los cambios valen para las próximas OT." onClose={onClose} onGuardar={guardar}>
+      <Modal valores={f} ancho="max-w-4xl" titulo={hoja ? `Editar ${hoja.codigo}` : "Nueva hoja de ruta"} detalle="Qué se hace en el mantenimiento. Los cambios valen para las próximas OT." onClose={onClose} onGuardar={guardar}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Campo label="Nombre"><input autoFocus required maxLength={160} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className="input-field" /></Campo>
           <Campo label="Estrategia (opcional)" ayuda="Elígela solo si las tareas cambian según el paquete.">
-            <select value={f.estrategia} className="input-field" onChange={(e) => setF({ ...f, estrategia: e.target.value, tareas: f.tareas.map((t) => ({ ...t, paquetes: [] })) })}>
+            <select value={f.estrategia} className="input-field" onChange={cambiarEstrategia}>
               <option value="">Todas las tareas se hacen siempre</option>
               {estrategias.filter((e) => e.activo || e._id === f.estrategia).map((e) => <option key={e._id} value={e._id}>{e.codigo} {e.nombre}</option>)}
             </select>
@@ -105,9 +122,8 @@ function ModalHoja({ hoja, estrategias, especialidades, onClose, onListo }) {
           <div className="border-t border-gray-100 pt-4 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={f.activo} onChange={(e) => setF({ ...f, activo: e.target.checked })} />Activa (si la apagas, sus planes dejan de generar OT)</label>
-              <button type="button" onClick={eliminar} className="text-sm text-red-600 hover:underline">Eliminar</button>
+              <BotonEliminar que={`la hoja de ruta ${hoja.codigo} ${hoja.nombre}`} ruta={`/mantenimiento/hojas-ruta/${hoja._id}`} onListo={() => onListo(null)} />
             </div>
-            {errorEliminar && <p role="alert" className="text-sm text-red-600">{errorEliminar}</p>}
           </div>
         )}
       </Modal>
@@ -119,18 +135,18 @@ function ModalHoja({ hoja, estrategias, especialidades, onClose, onListo }) {
   );
 }
 
-export default function HojasRuta({ datos, estrategias, especialidades, recargar }) {
+export default function HojasRuta({ datos, estrategias, especialidades, error, recargar }) {
   const [modal, setModal] = useState(null);
   return (
     <>
-      <Listado explicacion="Definen qué se hace: tareas, tiempos, materiales y herramientas. Una hoja sirve para muchos equipos y clientes." nuevo="+ Nueva hoja de ruta" onNuevo={() => setModal({})}
+      <Listado error={error} recargar={recargar} buscarPor="código, nombre o tarea" explicacion="Definen qué se hace: tareas, tiempos, materiales y herramientas. Una hoja sirve para muchos equipos y clientes." nuevo="+ Nueva hoja de ruta" onNuevo={() => setModal({})}
         filas={datos} texto={(h) => `${h.codigo} ${h.nombre} ${h.tareas.map((t) => t.actividad).join(" ")}`} onAbrir={(h) => setModal({ h })} vacio="Todavía no hay hojas de ruta. Empieza por aquí: los planes las necesitan."
         columnas={[
           ["Código", (h) => h.codigo], ["Nombre", (h) => h.nombre], ["Tareas", (h) => h.tareas.length],
           ["Tiempo total", (h) => duracion(h.tareas.reduce((s, t) => s + t.minutos, 0))],
           ["Estrategia", (h) => h.estrategia?.nombre || "Ninguna"], ["Estado", (h) => <EstadoActivo activo={h.activo} />],
         ]} />
-      {modal && <ModalHoja hoja={modal.h} estrategias={estrategias} especialidades={especialidades} onClose={() => setModal(null)} onListo={() => { setModal(null); recargar(); }} />}
+      {modal && <ModalHoja hoja={modal.h} estrategias={estrategias} especialidades={especialidades} onClose={() => setModal(null)} onListo={(h) => { setModal(null); if (h) avisar(`Se guardó la hoja de ruta ${h.codigo}.`); recargar(); }} />}
     </>
   );
 }

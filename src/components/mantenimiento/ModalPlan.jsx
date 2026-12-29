@@ -40,12 +40,12 @@ export default function ModalPlan({ plan, empresas, hojas, estrategias, onClose,
 
   return (
     <>
-      <Modal ancho="max-w-3xl" titulo={plan ? `Editar ${plan.codigo}` : "Nuevo plan preventivo"} onClose={onClose} onGuardar={guardar}
+      <Modal valores={f} ancho="max-w-3xl" titulo={plan ? `Editar ${plan.codigo}` : "Nuevo plan preventivo"} onClose={onClose} onGuardar={guardar}
         detalle={fijo ? "Este plan ya generó OT: su frecuencia y sus equipos no cambian. Para otra programación, desactívalo y crea uno nuevo." : "A qué equipos se les hace, con qué hoja de ruta y cada cuánto."}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Campo label="Nombre"><input autoFocus required maxLength={160} value={f.nombre} onChange={cambiar("nombre")} className="input-field" /></Campo>
-          <Campo label="Empresa">
-            <select required disabled={!!plan} value={f.empresa} onChange={(e) => setF({ ...f, empresa: e.target.value, posiciones: [] })} className="input-field">
+          <Campo label="Empresa" ayuda={!plan && f.posiciones.length > 0 && "Para cambiarla, primero quita los equipos."}>
+            <select required disabled={!!plan || f.posiciones.length > 0} value={f.empresa} onChange={cambiar("empresa")} className="input-field">
               <option value="">Elige una empresa</option>
               {empresas.map((e) => <option key={e._id} value={e._id}>{nombreEmpresa(e)}</option>)}
             </select>
@@ -90,6 +90,9 @@ export default function ModalPlan({ plan, empresas, hojas, estrategias, onClose,
               <button type="button" disabled={!empresa} onClick={() => setEligiendo(true)} className="btn-secondary disabled:opacity-50">Elegir del árbol</button>
             </div>
             {f.posiciones.length === 0 && <p className="text-sm text-gray-500">{empresa ? "Elige uno o varios. Cada uno tendrá su propia OT." : "Primero elige la empresa."}</p>}
+            {f.posiciones.length > 0 && hojasPosibles.length === 0 && (
+              <p role="alert" className="text-sm text-red-600">No hay hojas de ruta activas para esta programación. Crea una en Hojas de ruta y vuelve aquí.</p>
+            )}
             {f.posiciones.map((p, i) => (
               <div key={p.activo._id} className="border border-gray-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
                 <div className="sm:col-span-2 min-w-0"><p className="text-sm font-semibold text-gray-800">{p.activo.nombre}</p><p className="text-xs text-gray-500 font-mono">{p.activo.codigo}</p></div>

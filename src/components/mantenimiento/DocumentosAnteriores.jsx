@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { nombreEmpresa } from "../../utils/activos";
+import { avisar, olvidarLocal } from "../../utils/avisar";
 import { formatearFecha } from "../../utils/fecha";
 import { getUsuario } from "../../utils/fetchAuth";
 import { api } from "../../utils/mantenimiento";
+import ErrorCarga from "../ErrorCarga";
 import SelectorActivos from "../SelectorActivos";
 
 // Los mismos roles que Backend/src/routes/vinculos.js deja cambiar equipos en cada documento.
@@ -24,9 +26,8 @@ export default function DocumentosAnteriores({ empresas }) {
   const clave = `${tipo}/${empresaId}`;
 
   const [datos, setDatos] = useState(null); // { clave, total, conSugerencia, filas }
-  const [eligiendo, setEligiendo] = useState(null); // fila abierta en el selector
+  const [eligiendo, setEligiendo] = useState(null); // { fila, equipos ya elegidos }
   const [guardando, setGuardando] = useState("");
-  const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
 
   const cargar = useCallback(() => {
@@ -34,20 +35,22 @@ export default function DocumentosAnteriores({ empresas }) {
     api(`/vinculos/pendientes/${tipo}?empresa=${empresaId}`).then((d) => { setDatos({ ...d, clave }); setError(""); }).catch((e) => setError(e.message));
   }, [tipo, empresaId, clave]);
   useEffect(cargar, [cargar]);
+  useEffect(() => olvidarLocal, []);
   const actual = datos?.clave === clave ? datos : null;
 
-  const cambiar = (nuevo) => { setAviso(""); setError(""); setParams({ empresa: empresaId, tipo, ...nuevo }, { replace: true }); };
+  const cambiar = (nuevo) => { setError(""); setParams({ empresa: empresaId, tipo, ...nuevo }, { replace: true }); };
   const vincular = async (fila, equipos) => {
+    const cambia = !!eligiendo?.enlazado;
     setEligiendo(null);
-    if (!equipos.length) return;
+    if (!equipos.length && !cambia) return;
     setGuardando(fila._id);
-    setError("");
     try {
       await api(`/vinculos/${tipo}/${fila._id}`, "PUT", { activos: equipos.map((a) => a._id) });
-      setAviso(`${fila.numero} quedó en el historial de ${equipos.map((a) => a.nombre).join(", ")}.`);
+      avisar(equipos.length ? `${fila.numero} quedó en el historial de ${equipos.map((a) => a.nombre).join(", ")}.` : `${fila.numero} quedó sin equipos.`,
+        { accion: { local: true, texto: "Cambiar", hacer: () => setEligiendo({ fila, equipos, enlazado: true }) } });
       cargar();
     } catch (e) {
-      setError(e.message);
+      avisar(e.message, { error: true });
     }
     setGuardando("");
   };
@@ -69,8 +72,7 @@ export default function DocumentosAnteriores({ empresas }) {
           ))}
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <p role="status" className="text-sm text-green-700">{aviso}</p>
+      {error && <ErrorCarga mensaje={error} onReintentar={cargar} className="" />}
       {empresaId && !actual && !error && <p className="text-sm text-gray-500">Cargando…</p>}
       {actual?.total === 0 && <p className="text-sm text-gray-500">No queda ninguno por enlazar.</p>}
       {actual?.total > 0 && (
@@ -93,7 +95,7 @@ export default function DocumentosAnteriores({ empresas }) {
                       Enlazar con {s.nombre} ({s.codigo})<span className="block text-xs">{s.motivo}</span>
                     </button>
                   ))}
-                  <button type="button" disabled={!!guardando} onClick={() => setEligiendo(f)} className="text-sm text-blue-600 hover:underline disabled:opacity-50">
+                  <button type="button" disabled={!!guardando} onClick={() => setEligiendo({ fila: f, equipos: f.sugerencias })} className="text-sm text-blue-600 hover:underline disabled:opacity-50">
                     {guardando === f._id ? "Guardando…" : f.sugerencias.length ? "Elegir otros" : "Elegir del árbol"}
                   </button>
                 </div>
@@ -103,8 +105,8 @@ export default function DocumentosAnteriores({ empresas }) {
         </>
       )}
       {eligiendo && empresa && (
-        <SelectorActivos empresa={empresa} planta={eligiendo.planta} elegidos={eligiendo.sugerencias.map((s) => s._id)}
-          onClose={() => setEligiendo(null)} onListo={(lista) => vincular(eligiendo, lista)} />
+        <SelectorActivos empresa={empresa} planta={eligiendo.fila.planta} elegidos={eligiendo.equipos.map((s) => s._id)}
+          onClose={() => setEligiendo(null)} onListo={(lista) => vincular(eligiendo.fila, lista)} />
       )}
     </div>
   );

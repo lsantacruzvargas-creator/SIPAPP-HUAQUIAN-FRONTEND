@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import CampoSupervisorSolicitante from "./CampoSupervisorSolicitante";
-import { fetchAuth, getUsuario } from "../utils/fetchAuth";
+import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
+import { avisar } from "../utils/avisar";
+import { useDescartar } from "../utils/useDescartar";
 import { calcSubtotalGloria, calcularGloria, calcularAlicorp, itemInvalido, equiposDeItem, RUC_GLORIA, esFormatoAlicorp } from "../utils/cotizacionItems";
 import TablaItemsCotizacion from "./TablaItemsCotizacion";
 import TablaItemsCotizacionGloria from "./TablaItemsCotizacionGloria";
@@ -87,6 +89,8 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   const [guardando, setGuardando] = useState(false);
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const [error, setError] = useState("");
+  const [tocado, setTocado] = useState(false);
+  const { cerrar, dialogo } = useDescartar(tocado || items.length > 0, onClose);
   // Precios: información sensible, solo Admin/Facturación/Jefatura los ven —
   // ni Asistente ni Planner, aunque puedan crear la cotización.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(getUsuario()?.rol);
@@ -233,29 +237,29 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
     if (form.fecha) payload.fecha = form.fecha;
     if (form.fechaRecibida) payload.fechaRecibida = form.fechaRecibida;
 
-    const res = await fetchAuth("/cotizaciones", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      const nueva = await res.json();
-      onCreada?.(nueva);
-    } else {
-      setError("Error al crear la cotización.");
-      setGuardando(false);
+    try {
+      const res = await fetchAuth("/cotizaciones", { method: "POST", body: JSON.stringify(payload) });
+      if (res.ok) {
+        const nueva = await res.json();
+        avisar(`Se creó la cotización ${nueva.numeroCotizacion || nueva.codigo}.`);
+        return onCreada?.(nueva);
+      }
+      setError(await mensajeError(res, "No se pudo crear la cotización."));
+    } catch {
+      setError("No hay conexión con el servidor. Lo que escribiste sigue aquí: intenta de nuevo.");
     }
+    setGuardando(false);
   };
 
   const pasos = [{ tipo: "cotizacion", activo: true, codigo: "Nueva" }, ...PASOS_VACIOS];
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
+    <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col" onChange={() => setTocado(true)}>
       {/* Header degradado */}
       <div className="shrink-0 bg-gradient-to-r from-sky-600 to-indigo-700 text-white">
         <div className="max-w-6xl mx-auto px-8 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={onClose}
+            <button onClick={cerrar}
               className="text-sm text-white/80 hover:text-white transition flex items-center gap-1.5 group shrink-0">
               <span className="group-hover:-translate-x-0.5 transition">←</span> Cotizaciones
             </button>
@@ -281,6 +285,8 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
           </div>
         </div>
       </div>
+
+      {error && <p role="alert" className="shrink-0 bg-red-50 border-b border-red-200 text-red-700 text-sm px-8 py-3"><span className="block max-w-6xl mx-auto">{error}</span></p>}
 
       {/* Stepper de flujo */}
       <div className="shrink-0 bg-white border-b border-gray-100 shadow-sm">
@@ -687,7 +693,6 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
             </div>
             )}
 
-            {error && <p className="text-xs text-red-500">{error}</p>}
           </div>
 
           {/* Relaciones */}
@@ -742,6 +747,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
         </div>
       </div>
 
+      {dialogo}
       {empresasOpen && (
         <SelectorEmpresas
           empresas={empresas}

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { TIPOS, HIJOS_PERMITIDOS, armarArbol, caminoDe, filtrarArbol, nombreEmpresa, puedeEditarActivos } from "../utils/activos";
 import { api } from "../utils/mantenimiento";
 import { getUsuario } from "../utils/fetchAuth";
+import { useDescartar } from "../utils/useDescartar";
 import ArbolActivos from "./ArbolActivos";
+import ErrorCarga from "./ErrorCarga";
 import ModalActivo from "./ModalActivo";
 
 // Elige uno o varios equipos del árbol de una empresa; el que falta se crea aquí mismo.
@@ -18,9 +20,10 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   const [claseNueva, setClaseNueva] = useState("");
   const [ruta, setRuta] = useState([]);
 
-  useEffect(() => {
-    api(`/activos?empresa=${empresa._id}`).then(setActivos).catch((e) => setError(e.message));
-  }, [empresa._id]);
+  const cargar = useCallback(() =>
+    api(`/activos?empresa=${empresa._id}`).then((d) => { setActivos(d); setError(""); }).catch((e) => setError(e.message)), [empresa._id]);
+  useEffect(() => { cargar(); }, [cargar]);
+  const { cerrar, dialogo, ventana } = useDescartar(marcados.size !== elegidos.length || elegidos.some((id) => !marcados.has(id)), onClose);
   const plantas = useMemo(() => empresa.plantas || [], [empresa]);
   const arbol = useMemo(() => filtrarArbol(armarArbol(plantas, activos || []), busqueda), [plantas, activos, busqueda]);
   const plantaDoc = plantas.find((p) => p.nombre === planta)?._id || (plantas.length === 1 ? plantas[0]._id : null);
@@ -44,8 +47,8 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Elegir equipos"
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" ref={ventana} role="dialog" aria-modal="true" aria-label="Elegir equipos"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col h-[80vh]">
         <div className="px-6 py-4 border-b border-gray-100 space-y-3">
           <div className="flex items-start justify-between gap-3">
@@ -57,7 +60,7 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
           <input autoFocus value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar equipo" placeholder="Buscar por nombre, código, TAG o serie" className="input-field" />
         </div>
         <div className="flex-1 overflow-y-auto p-3">
-          {error && <p role="alert" className="text-sm text-red-600 p-3">{error}</p>}
+          {error && <ErrorCarga mensaje={error} onReintentar={cargar} />}
           {!activos && !error && <p className="text-sm text-gray-500 p-3">Cargando…</p>}
           {activos && plantas.length === 0 && <p className="text-sm text-gray-500 p-3">Esta empresa no tiene plantas. Agrégalas en Empresas para registrar sus equipos.</p>}
           {activos?.length === 0 && plantas.length > 0 && !creando && <p className="text-sm text-gray-500 p-3">Esta empresa todavía no tiene equipos registrados.</p>}
@@ -80,11 +83,12 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
         ) : (
           <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3">
             <span className="text-sm text-gray-600 mr-auto">{marcados.size === 1 ? "1 elegido" : `${marcados.size} elegidos`}</span>
-            <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
+            <button type="button" onClick={cerrar} className="btn-secondary">Cancelar</button>
             <button type="button" disabled={!activos} onClick={listo} className="btn-primary">Listo</button>
           </div>
         )}
       </div>
+      {dialogo}
       {claseNueva && createPortal(
         <ModalActivo tipo={claseNueva} lugar={lugar} empresaId={empresa._id} onClose={() => setClaseNueva("")} onGuardado={creado} />, document.body
       )}

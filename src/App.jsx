@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Sidebar from "./components/Sidebar";
 import AlertaGlobal from "./components/AlertaGlobal";
+import Avisos from "./components/Avisos";
 import AlertaDiscoLleno from "./components/AlertaDiscoLleno";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext.jsx";
 import Login from "./pages/Login";
@@ -36,6 +37,7 @@ function AppShell({ children }) {
     <>
       <Sidebar />
       <AlertaGlobal />
+      <Avisos />
       <AlertaDiscoLleno />
       <main className={`min-h-screen transition-[margin] duration-200 ${colapsado ? "md:ml-[72px]" : "md:ml-60"}`}>
         {children}

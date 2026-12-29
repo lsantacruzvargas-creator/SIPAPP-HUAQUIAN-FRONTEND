@@ -6,8 +6,10 @@ import { abrirODescargar, extension, formatoTamano } from "../utils/archivos";
 import {
   TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, puedeEditarActivos, puedeEliminarEnActivos,
 } from "../utils/activos";
+import { avisar } from "../utils/avisar";
 import { api, cuandoToca, frecuencia } from "../utils/mantenimiento";
 import ConfirmacionAccion from "./ConfirmacionAccion";
+import ErrorCarga from "./ErrorCarga";
 import PromptAccion from "./PromptAccion";
 import { money } from "./detalleShared";
 import { tipoInformePorValor } from "../utils/informesTecnicos";
@@ -67,7 +69,7 @@ function eventosDe(activo, mant) {
 const CLASES = { ordenes: "Órdenes de trabajo", cotizaciones: "Cotizaciones", ordenesCompra: "Órdenes de compra", informes: "Informes", movimientos: "Movimientos" };
 const CLASE_EVENTO = { ordenes: "Orden de trabajo", cotizaciones: "Cotización", ordenesCompra: "Orden de compra", informes: "Informe" };
 
-function Historial({ activo, mant }) {
+function Historial({ activo, mant, fallo }) {
   const [clase, setClase] = useState("");
   const eventos = eventosDe(activo, mant);
   const clases = Object.keys(CLASES).filter((c) => eventos.some((e) => e.clase === c));
@@ -85,7 +87,7 @@ function Historial({ activo, mant }) {
         </div>
       )}
       <ul className="divide-y divide-gray-100">
-        {!mant && <li className="py-3 text-sm text-gray-500">Cargando los documentos…</li>}
+        {!mant && !fallo && <li className="py-3 text-sm text-gray-500">Cargando los documentos…</li>}
         {visibles.map((e) => (
           <li key={e.id} className="py-3">
             <p className="text-sm font-medium text-gray-800">
@@ -124,7 +126,7 @@ function Planes({ activo, planes, puedeAbrir }) {
 }
 
 function Contadores({ activo, onCambio }) {
-  const [tipo, setTipo] = useState("horas");
+  const [tipo, setTipo] = useState(activo.contadores[0]?.tipo || "horas"); // el que ya lleva el equipo
   const [valor, setValor] = useState("");
   const [fecha, setFecha] = useState(fechaHoyLima);
   const [reinicio, setReinicio] = useState(false);
@@ -143,6 +145,7 @@ function Contadores({ activo, onCambio }) {
       const res = await fetchAuth(`/activos/${activo._id}/lecturas`, { method: "POST", body: JSON.stringify(body) });
       if (res.ok) {
         onCambio(await res.json());
+        avisar(`Lectura registrada: ${numero(valor)} ${CONTADORES[tipo].toLowerCase()}.`);
         setValor("");
         setReinicio(false);
       } else setError(await mensajeError(res, "No se pudo guardar la lectura."));
@@ -151,6 +154,9 @@ function Contadores({ activo, onCambio }) {
     }
     setGuardando(false);
   };
+
+  const contador = activo.contadores.find((c) => c.tipo === tipo);
+  const ultima = contador && valorActual(contador);
 
   return (
     <div className="space-y-5">
@@ -179,6 +185,7 @@ function Contadores({ activo, onCambio }) {
             </label>
             <label className="block"><span className="text-xs text-gray-500 block mb-1">Lectura</span>
               <input type="number" min={0} step="any" value={valor} onChange={(e) => setValor(e.target.value)} onWheel={(e) => e.target.blur()} className="input-field" />
+              <span className="text-xs text-gray-500 block mt-1">{ultima ? `Última: ${numero(ultima.valor)}, ${formatearFecha(ultima.fecha)}` : "Será la primera de este contador."}</span>
             </label>
             <label className="block"><span className="text-xs text-gray-500 block mb-1">Fecha</span>
               <input type="date" value={fecha} max={fechaHoyLima()} onChange={(e) => setFecha(e.target.value)} className="input-field" />
@@ -225,6 +232,8 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
       }
     }
     setError(fallidos.join(" "));
+    const subidos = archivos.length - fallidos.length;
+    if (subidos) avisar(subidos === 1 ? "Se subió 1 archivo." : `Se subieron ${subidos} archivos.`);
     setVersion("");
     setSubiendo(false);
   };
@@ -234,7 +243,7 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
     setError("");
     try {
       const res = await fetchAuth(`/activos/${activo._id}/archivos/${porEliminar._id}`, { method: "DELETE" });
-      if (res.ok) onCambio(await res.json());
+      if (res.ok) { onCambio(await res.json()); avisar(`Se eliminó ${porEliminar.nombre}.`); }
       else setError(await mensajeError(res, "No se pudo eliminar el archivo."));
     } catch {
       setError("Error de conexión con el servidor.");
@@ -286,39 +295,39 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
   );
 }
 
-export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAgregar, onEditar, onTrasladar, onEliminado }) {
-  const [tab, setTab] = useState("historial");
+export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAgregar, onEditar, onTrasladar, onEliminado, tab: pedida, onTab }) {
   const [accion, setAccion] = useState(null); // baja | alta | eliminar
   const [procesando, setProcesando] = useState(false);
-  const [error, setError] = useState("");
+  const [sinMant, setSinMant] = useState(""); // por qué no cargaron
+  const [intento, setIntento] = useState(0);
   const [mant, setMant] = useState(null); // planes y documentos del activo y de lo que contiene
   const rol = getUsuario()?.rol;
   const editar = puedeEditarActivos(rol);
   const eliminar = puedeEliminarEnActivos(rol);
   const tabs = Object.keys(TABS).filter((t) => t !== "contadores" || activo.tipo !== "nave");
+  const tab = tabs.includes(pedida) ? pedida : "historial";
   const lecturas = activo.contadores.reduce((n, c) => n + c.lecturas.length, 0); // una lectura puede crear una OT
   useEffect(() => {
     let vigente = true;
-    api(`/activos/${activo._id}/mantenimiento`).then((d) => { if (vigente) setMant(d); }).catch((e) => { if (vigente) setError(e.message); });
+    api(`/activos/${activo._id}/mantenimiento`).then((d) => { if (vigente) { setMant(d); setSinMant(""); } }).catch((e) => { if (vigente) setSinMant(e.message); });
     return () => { vigente = false; };
-  }, [activo._id, lecturas]);
+  }, [activo._id, lecturas, intento]);
   const sinHistorial = mant && !["ordenes", "planes", "cotizaciones", "ordenesCompra"].some((c) => mant[c].length) && !activo.archivos.length && !activo.contadores.length && !activo.movimientos.length;
 
   const enviar = async (ruta, method, body, listo) => {
     setProcesando(true);
-    setError("");
     try {
       const res = await fetchAuth(ruta, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
       if (res.ok) listo(await res.json());
-      else setError(await mensajeError(res, "No se pudo completar."));
+      else avisar(await mensajeError(res, "No se pudo completar."), { error: true });
     } catch {
-      setError("Error de conexión con el servidor.");
+      avisar("Error de conexión con el servidor.", { error: true });
     }
     setProcesando(false);
     setAccion(null);
   };
   const cambiarEstado = (habilitar, motivo = "") =>
-    enviar(`/activos/${activo._id}/estado`, "PATCH", { activo: habilitar, motivo }, onCambio);
+    enviar(`/activos/${activo._id}/estado`, "PATCH", { activo: habilitar, motivo }, (a) => { onCambio(a); avisar(habilitar ? `${a.nombre} volvió al servicio.` : `${a.nombre} quedó dado de baja.`); });
 
   const ficha = [
     ["Código", activo.codigo], ["TAG", activo.tag], ["Marca", activo.marca], ["Modelo", activo.modelo], ["N° de serie", activo.serie],
@@ -359,7 +368,6 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
           {eliminar && sinHistorial && <button type="button" onClick={() => setAccion("eliminar")} className="text-sm text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition">Eliminar</button>}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-4">
@@ -373,14 +381,15 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
       <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <div className="flex gap-6 border-b border-gray-100 mb-3 overflow-x-auto">
           {tabs.map((t) => (
-            <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
+            <button key={t} type="button" onClick={() => onTab(t)} aria-pressed={tab === t}
               className={`pb-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === t ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
               {TABS[t]}{t === "archivos" && activo.archivos.length > 0 ? ` (${activo.archivos.length})` : ""}
             </button>
           ))}
         </div>
-        {tab === "historial" && <Historial activo={activo} mant={mant} />}
-        {tab === "planes" && <Planes activo={activo} planes={mant?.planes} puedeAbrir={editar} />}
+        {sinMant && ["historial", "planes"].includes(tab) && <ErrorCarga mensaje={`No se cargaron los documentos ni los planes. ${sinMant}`} onReintentar={() => setIntento((n) => n + 1)} />}
+        {tab === "historial" && <Historial fallo={!!sinMant} activo={activo} mant={mant} />}
+        {tab === "planes" && !(sinMant && !mant) && <Planes activo={activo} planes={mant?.planes} puedeAbrir={editar} />}
         {tab === "contadores" && <Contadores activo={activo} onCambio={onCambio} />}
         {tab === "archivos" && <Archivos activo={activo} puedeSubir={editar} puedeEliminar={eliminar} onCambio={onCambio} />}
       </section>
@@ -395,7 +404,7 @@ export default function DetalleActivo({ activo, camino, onElegir, onCambio, onAg
       )}
       {accion === "eliminar" && (
         <ConfirmacionAccion mensaje={`¿Eliminar ${activo.nombre}? No se puede deshacer.`} textoConfirmar="Eliminar" procesando={procesando}
-          onCancelar={() => setAccion(null)} onConfirmar={() => enviar(`/activos/${activo._id}`, "DELETE", null, () => onEliminado(activo))} />
+          onCancelar={() => setAccion(null)} onConfirmar={() => enviar(`/activos/${activo._id}`, "DELETE", null, () => { avisar(`Se eliminó ${activo.nombre}.`); onEliminado(activo); })} />
       )}
     </div>
   );

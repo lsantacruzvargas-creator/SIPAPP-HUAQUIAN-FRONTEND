@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { aInputFecha } from "../utils/fecha";
 import { TIPOS } from "../utils/activos";
+import { useCambios, useDescartar } from "../utils/useDescartar";
 
 const INP = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400";
 const CAMPOS = ["codigo", "nombre", "tag", "marca", "modelo", "serie", "potencia", "criticidad", "observaciones"];
@@ -19,6 +20,7 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
   }));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const { cerrar, dialogo, ventana } = useDescartar(useCambios(form), onClose);
   const tipoFinal = activo?.tipo || tipo;
   const esNave = tipoFinal === "nave";
   const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -49,15 +51,15 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
   );
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true"
-      aria-label={activo ? "Editar activo" : "Nuevo activo"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" ref={ventana} role="dialog" aria-modal="true"
+      aria-label={activo ? "Editar activo" : "Nuevo activo"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } }}>
       <form onSubmit={guardar} className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
         <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100">
           <div>
             <h3 className="font-semibold text-gray-800">{activo ? "Editar" : "Agregar"} {TIPOS[tipoFinal].nombre.toLowerCase()}</h3>
             {!activo && <p className="text-xs text-gray-500 mt-0.5">Dentro de {lugar.nombre}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
+          <button type="button" onClick={cerrar} aria-label="Cerrar" className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
           {texto("nombre", "Nombre", { autoFocus: true, maxLength: 160 })}
@@ -86,11 +88,12 @@ export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, o
           </Campo>
         </div>
         <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3">
-          {error && <p className="text-sm text-red-600 mr-auto">{error}</p>}
-          <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
+          {error && <p role="alert" className="text-sm text-red-600 mr-auto">{error}</p>}
+          <button type="button" onClick={cerrar} className="btn-secondary">Cancelar</button>
           <button type="submit" disabled={guardando} className="btn-primary disabled:opacity-50">{guardando ? "Guardando…" : "Guardar"}</button>
         </div>
       </form>
+      {dialogo}
     </div>
   );
 }

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getUsuario } from "../../utils/fetchAuth";
+import { avisar } from "../../utils/avisar";
 import { fechaHoyLima, formatearFecha, formatearFechaHora } from "../../utils/fecha";
 import { api, nombreUnidad, numero } from "../../utils/mantenimiento";
+import ConfirmacionAccion from "../ConfirmacionAccion";
+import ErrorCarga from "../ErrorCarga";
 
 const TITULO = "text-xs font-semibold text-gray-500 uppercase tracking-wide";
 
@@ -10,36 +13,40 @@ const TITULO = "text-xs font-semibold text-gray-500 uppercase tracking-wide";
 export default function TarjetaMantenimiento({ orden, puedeRegistrar, onCambio }) {
   const [m, setM] = useState(null);
   const [personal, setPersonal] = useState([]);
+  const [sinPersonal, setSinPersonal] = useState("");
+  const [porQuitar, setPorQuitar] = useState(null); // registro de horas
   const [hora, setHora] = useState({ personal: "", fecha: fechaHoyLima(), horas: "" });
   const [observacion, setObservacion] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const base = `/mantenimiento/ordenes/${orden._id}`;
 
-  useEffect(() => { api(`/mantenimiento/ordenes/${orden._id}`).then(setM).catch((e) => setError(e.message)); }, [orden._id]);
-  useEffect(() => {
+  const cargar = useCallback(() => api(`/mantenimiento/ordenes/${orden._id}`).then((d) => { setM(d); setError(""); }).catch((e) => setError(e.message)), [orden._id]);
+  useEffect(() => { cargar(); }, [cargar]);
+  const cargarPersonal = useCallback(() => {
     if (!puedeRegistrar) return;
     api("/personal/lista").then((lista) => {
       setPersonal(lista);
+      setSinPersonal("");
       // El técnico que entra suele registrar sus propias horas.
       const yo = lista.find((p) => p.nombre.trim().toLowerCase() === getUsuario()?.nombre?.trim().toLowerCase());
       if (yo) setHora((h) => ({ ...h, personal: h.personal || yo._id }));
-    }).catch(() => {});
+    }).catch((e) => setSinPersonal(`No se cargó la lista de técnicos. ${e.message}`));
   }, [puedeRegistrar]);
+  useEffect(() => { cargarPersonal(); }, [cargarPersonal]);
 
   const enviar = async (ruta, method, body, listo) => {
     setOcupado(true);
-    setError("");
     try {
       const nuevo = await api(`${base}${ruta}`, method, body);
       setM(nuevo);
       onCambio({ estado: nuevo.estado, estadoGeneral: nuevo.estadoGeneral });
       listo?.();
-    } catch (e) { setError(e.message); }
+    } catch (e) { avisar(e.message, { error: true }); }
     setOcupado(false);
   };
 
-  if (!m) return <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-sm text-gray-500">{error || "Cargando el mantenimiento…"}</section>;
+  if (!m) return <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-sm text-gray-500">{error ? <ErrorCarga mensaje={error} onReintentar={cargar} className="" /> : "Cargando el mantenimiento…"}</section>;
   const cerrada = m.estado === "completado";
   const editar = puedeRegistrar && !cerrada && !orden.anulado;
   const hechas = m.tareas.filter((t) => t.hecha).length;
@@ -58,7 +65,6 @@ export default function TarjetaMantenimiento({ orden, puedeRegistrar, onCambio }
         </div>
         <span className={`px-3 py-1 rounded-full text-xs font-medium ${cerrada ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"}`}>{cerrada ? "Con cierre técnico" : `${hechas} de ${m.tareas.length} tareas`}</span>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-6">
         <div>
@@ -93,12 +99,13 @@ export default function TarjetaMantenimiento({ orden, puedeRegistrar, onCambio }
             <ul className="text-sm text-gray-700 space-y-1">
               {m.horas.map((h) => (
                 <li key={h._id} className="flex justify-between gap-3"><span>{h.nombre}, {formatearFecha(h.fecha)}: {numero(h.horas)} h</span>
-                  {editar && (m.puedeCerrar || h.registradoPor === getUsuario()?.nombre) && <button type="button" disabled={ocupado} onClick={() => enviar(`/horas/${h._id}`, "DELETE")} aria-label={`Quitar ${h.horas} horas de ${h.nombre}`} className="text-red-600 text-xs hover:underline">Quitar</button>}
+                  {editar && (m.puedeCerrar || h.registradoPor === getUsuario()?.nombre) && <button type="button" disabled={ocupado} onClick={() => setPorQuitar(h)} aria-label={`Quitar ${h.horas} horas de ${h.nombre}`} className="text-red-600 text-xs hover:underline">Quitar</button>}
                 </li>
               ))}
             </ul>
+            {editar && sinPersonal && <ErrorCarga mensaje={sinPersonal} onReintentar={cargarPersonal} className="" />}
             {editar && (
-              <form className="flex flex-wrap gap-2 items-end" onSubmit={(e) => { e.preventDefault(); enviar("/horas", "POST", { ...hora, horas: Number(hora.horas) }, () => setHora({ ...hora, horas: "" })); }}>
+              <form className="flex flex-wrap gap-2 items-end" onSubmit={(e) => { e.preventDefault(); enviar("/horas", "POST", { ...hora, horas: Number(hora.horas) }, () => { setHora({ ...hora, horas: "" }); avisar("Horas registradas."); }); }}>
                 <select required aria-label="Técnico" value={hora.personal} onChange={(e) => setHora({ ...hora, personal: e.target.value })} className="input-field flex-1 min-w-40"><option value="">Técnico</option>{personal.map((p) => <option key={p._id} value={p._id}>{p.nombre}</option>)}</select>
                 <input type="date" required aria-label="Fecha" max={fechaHoyLima()} value={hora.fecha} onChange={(e) => setHora({ ...hora, fecha: e.target.value })} className="input-field !w-40" />
                 <input type="number" required min={0.25} max={24} step={0.25} placeholder="Horas" aria-label="Horas" value={hora.horas} onChange={(e) => setHora({ ...hora, horas: e.target.value })} className="input-field !w-24" />
@@ -119,12 +126,17 @@ export default function TarjetaMantenimiento({ orden, puedeRegistrar, onCambio }
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
+              {m.horas.length === 0 && <p className="text-sm text-amber-700 basis-full">Todavía no hay horas registradas en esta OT.</p>}
               <label className="flex-1 min-w-60"><span className="text-xs text-gray-500 block mb-1">{hechas < m.tareas.length ? "Hay tareas sin hacer: explica por qué se cierra" : "Observación (opcional)"}</span>
                 <input value={observacion} onChange={(e) => setObservacion(e.target.value)} className="input-field" /></label>
-              <button type="button" disabled={ocupado || (hechas < m.tareas.length && !observacion.trim())} onClick={() => enviar("/cierre", "POST", { observacion }, () => setObservacion(""))} className="btn-primary">Dar cierre técnico</button>
+              <button type="button" disabled={ocupado || (hechas < m.tareas.length && !observacion.trim())} onClick={() => enviar("/cierre", "POST", { observacion }, () => { setObservacion(""); avisar(`${orden.numeroOT} quedó con cierre técnico.`); })} className="btn-primary">Dar cierre técnico</button>
             </div>
           )}
         </div>
+      )}
+      {porQuitar && (
+        <ConfirmacionAccion mensaje={`¿Quitar ${numero(porQuitar.horas)} h de ${porQuitar.nombre} del ${formatearFecha(porQuitar.fecha)}?`} textoConfirmar="Quitar" procesando={ocupado}
+          onCancelar={() => setPorQuitar(null)} onConfirmar={async () => { await enviar(`/horas/${porQuitar._id}`, "DELETE"); setPorQuitar(null); }} />
       )}
     </section>
   );

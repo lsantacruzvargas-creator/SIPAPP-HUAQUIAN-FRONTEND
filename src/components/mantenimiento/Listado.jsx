@@ -1,5 +1,6 @@
 import { useState } from "react";
 import TablaScroll from "../TablaScroll";
+import ErrorCarga from "../ErrorCarga";
 import Paginacion from "../Paginacion";
 import { usePaginacion } from "../../utils/usePaginacion";
 
@@ -8,8 +9,9 @@ export const EstadoActivo = ({ activo }) => (
 );
 const sinTildes = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-// columnas: [título, (fila) => contenido]. `texto(fila)`: dónde busca.
-export default function Listado({ explicacion, nuevo, onNuevo, filas, columnas, texto, onAbrir, vacio, filtros }) {
+// columnas: [título, (fila) => contenido]. `texto(fila)`: dónde busca; `buscarPor` se lo dice al usuario.
+// `error`: por qué no cargó, con `recargar` para intentar de nuevo.
+export default function Listado({ explicacion, nuevo, onNuevo, filas, columnas, texto, buscarPor, onAbrir, vacio, filtros, error, recargar }) {
   const [busqueda, setBusqueda] = useState("");
   const q = sinTildes(busqueda).trim();
   const visibles = (filas || []).filter((f) => !q || sinTildes(texto(f)).includes(q));
@@ -22,7 +24,7 @@ export default function Listado({ explicacion, nuevo, onNuevo, filas, columnas, 
         {nuevo && <button type="button" onClick={onNuevo} className="btn-primary shrink-0">{nuevo}</button>}
       </div>
       <div className="flex flex-wrap gap-3">
-        <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar" aria-label="Buscar" className="input-field sm:max-w-xs" />
+        <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={`Buscar por ${buscarPor}`} aria-label="Buscar" className="input-field sm:max-w-sm" />
         {filtros}
       </div>
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -33,7 +35,7 @@ export default function Listado({ explicacion, nuevo, onNuevo, filas, columnas, 
             </thead>
             <tbody className="divide-y divide-gray-100">
               {(!filas || visibles.length === 0) && (
-                <tr><td colSpan={columnas.length} className="px-4 py-10 text-center text-gray-500">{!filas ? "Cargando…" : filas.length ? "Nada coincide con la búsqueda." : vacio}</td></tr>
+                <tr><td colSpan={columnas.length} className="px-4 py-10 text-center text-gray-500">{!filas && error ? <ErrorCarga mensaje={error} onReintentar={recargar} className="justify-center" /> : !filas ? "Cargando…" : filas.length ? "Nada coincide con la búsqueda." : vacio}</td></tr>
               )}
               {pag.visibles.map((f) => (
                 <tr key={f._id} onClick={() => onAbrir(f)} className="hover:bg-gray-50 cursor-pointer">
