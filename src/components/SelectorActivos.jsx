@@ -19,8 +19,6 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   const [lugar, setLugar] = useState(null);
   const [claseNueva, setClaseNueva] = useState("");
   const [ruta, setRuta] = useState([]);
-  const [creados, setCreados] = useState([]); // en esta ventana
-  const puedeCrear = puedeEditarActivos(getUsuario()?.rol);
 
   const cargar = useCallback(() =>
     api(`/activos?empresa=${empresa._id}`).then((d) => { setActivos(d); setError(""); }).catch((e) => setError(e.message)), [empresa._id]);
@@ -37,18 +35,11 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   // `ruta`: lo que contiene a cada uno, escrito igual que en /vinculos del servidor.
   const listo = () => onListo(activos.filter((a) => marcados.has(a._id))
     .map((a) => ({ ...a, ruta: caminoDe(a, activos, plantas).slice(1).map((n) => n.nombre).join(" › ") })));
-  const agregarEn = (nodo) => {
-    setRuta([...(nodo.tipo === "planta" ? [] : caminoDe(nodo, activos, plantas).map((n) => n._id)), nodo._id]);
-    setLugar(nodo);
-    setCreando(true);
-  };
   const salirDeCrear = () => { setCreando(false); setLugar(null); };
   const creado = (activo) => {
     const lista = [...activos, activo];
     setActivos(lista);
-    // Una nave o máquina creada solo para poner algo dentro no se queda marcada en el documento.
-    setMarcados((prev) => new Set([...prev].filter((id) => id !== activo.padre || !creados.includes(id)).concat(activo._id)));
-    setCreados([...creados, activo._id]);
+    setMarcados((prev) => new Set([...prev, activo._id]));
     setRuta(caminoDe(activo, lista, plantas).map((n) => n._id));
     setBusqueda("");
     setClaseNueva("");
@@ -62,8 +53,8 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
         <div className="px-6 py-4 border-b border-gray-100 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-semibold text-gray-800">{creando ? "¿Dónde va el equipo nuevo?" : `Elegir equipos de ${nombreEmpresa(empresa)}`}</h3>
-            {!creando && activos && plantas.length > 0 && puedeCrear && (
-              <button type="button" onClick={() => setCreando(true)} className="btn-secondary shrink-0">+ Crear equipo</button>
+            {!creando && activos && plantas.length > 0 && puedeEditarActivos(getUsuario()?.rol) && (
+              <button type="button" onClick={() => setCreando(true)} className="text-sm text-blue-600 hover:underline shrink-0">+ Crear equipo</button>
             )}
           </div>
           <input autoFocus value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar equipo" placeholder="Buscar por nombre, código, TAG o serie" className="input-field" />
@@ -72,19 +63,18 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
           {error && <ErrorCarga mensaje={error} onReintentar={cargar} />}
           {!activos && !error && <p className="text-sm text-gray-500 p-3">Cargando…</p>}
           {activos && plantas.length === 0 && <p className="text-sm text-gray-500 p-3">Esta empresa no tiene plantas. Agrégalas en Empresas para registrar sus equipos.</p>}
-          {activos?.length === 0 && plantas.length > 0 && !creando && <p className="text-sm text-gray-500 p-3">Esta empresa todavía no tiene equipos registrados.{puedeCrear && " Agrégalos en su planta."}</p>}
+          {activos?.length === 0 && plantas.length > 0 && !creando && <p className="text-sm text-gray-500 p-3">Esta empresa todavía no tiene equipos registrados.</p>}
           {activos && arbol.length === 0 && busqueda && <p className="text-sm text-gray-500 p-3">Nada coincide con la búsqueda.</p>}
-          {activos && (creando ? (
-            <ArbolActivos key="lugar" arbol={arbol} seleccion={lugar?._id} onElegir={setLugar} desplegarTodo={!!busqueda.trim()} ruta={ruta.length ? ruta : [plantaDoc]}
+          {activos && (activos.length > 0 || creando) && (creando ? (
+            <ArbolActivos key="lugar" arbol={arbol} seleccion={lugar?._id} onElegir={setLugar} desplegarTodo={!!busqueda.trim()} ruta={[plantaDoc]}
               deshabilitado={(n) => !n.activo || !HIJOS_PERMITIDOS[n.tipo].length} />
           ) : (
-            <ArbolActivos key={ruta.join()} arbol={arbol} marcados={marcados} onElegir={alternar} onAgregar={puedeCrear ? agregarEn : undefined} desplegarTodo={!!busqueda.trim()} ruta={ruta.length ? ruta : [plantaDoc]}
-              deshabilitado={(n) => !n.activo && !marcados.has(n._id)} />
+            <ArbolActivos key={ruta.join()} arbol={arbol} marcados={marcados} onElegir={alternar} desplegarTodo={!!busqueda.trim()} ruta={ruta.length ? ruta : [plantaDoc]}
+              deshabilitado={(n) => n.tipo === "planta" || (!n.activo && !marcados.has(n._id))} />
           ))}
         </div>
         {creando ? (
           <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap items-center gap-3">
-            {lugar && <span className="text-sm text-gray-600 basis-full">¿Qué vas a agregar en {lugar.nombre}?</span>}
             {lugar ? HIJOS_PERMITIDOS[lugar.tipo].map((t) => (
               <button key={t} type="button" onClick={() => setClaseNueva(t)} className="btn-primary">+ {TIPOS[t].nombre}</button>
             )) : <span className="text-sm text-gray-600">Elige la planta, nave o máquina.</span>}
