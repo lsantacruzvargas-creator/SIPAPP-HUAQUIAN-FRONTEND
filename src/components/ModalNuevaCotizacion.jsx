@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import CampoSupervisorSolicitante from "./CampoSupervisorSolicitante";
 import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
 import { avisar } from "../utils/avisar";
-import { useDescartar } from "../utils/useDescartar";
+import { useCambios, useDescartar } from "../utils/useDescartar";
 import { calcSubtotalGloria, calcularGloria, calcularAlicorp, itemInvalido, equiposDeItem, RUC_GLORIA, esFormatoAlicorp } from "../utils/cotizacionItems";
 import TablaItemsCotizacion from "./TablaItemsCotizacion";
 import TablaItemsCotizacionGloria from "./TablaItemsCotizacionGloria";
@@ -89,8 +89,6 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   const [guardando, setGuardando] = useState(false);
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const [error, setError] = useState("");
-  const [tocado, setTocado] = useState(false);
-  const { cerrar, dialogo } = useDescartar(tocado || items.length > 0, onClose);
   // Precios: información sensible, solo Admin/Facturación/Jefatura los ven —
   // ni Asistente ni Planner, aunque puedan crear la cotización.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(getUsuario()?.rol);
@@ -101,7 +99,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   useEffect(() => {
     cargarEmpresas();
     fetchAuth("/cotizaciones/siguiente-numero-cotizacion").then(r =>
-      r.ok && r.json().then(d => setForm(f => ({ ...f, numeroCotizacion: d.siguiente })))
+      r.ok && r.json().then(d => setForm(f => ({ ...f, numeroCotizacion: f.numeroCotizacion || d.siguiente })))
     );
   }, []);
 
@@ -169,6 +167,10 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
     : esAlicorp
     ? calcularAlicorp(usarTotalesDeItems ? subtotalItems : form.subtotal, form.gastosGeneralesPorcentaje, form.utilidadPorcentaje)
     : calcular(usarTotalesDeItems ? subtotalItems : form.subtotal, form.descuentoPorcentaje, form.afectoIgv);
+
+  // Sin lo que el formulario llena solo.
+  const cambios = useCambios({ ...form, numeroCotizacion: "", gastosGeneralesPorcentaje: "", utilidadPorcentaje: "", busquedaEmpresa, equipos: equipos.length, items: items.length });
+  const { cerrar, dialogo } = useDescartar(cambios, onClose);
 
   const guardar = async () => {
     setIntentoGuardar(true);
@@ -254,7 +256,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
   const pasos = [{ tipo: "cotizacion", activo: true, codigo: "Nueva" }, ...PASOS_VACIOS];
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col" onChange={() => setTocado(true)}>
+    <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
       {/* Header degradado */}
       <div className="shrink-0 bg-gradient-to-r from-sky-600 to-indigo-700 text-white">
         <div className="max-w-6xl mx-auto px-8 py-2.5 flex items-center justify-between">

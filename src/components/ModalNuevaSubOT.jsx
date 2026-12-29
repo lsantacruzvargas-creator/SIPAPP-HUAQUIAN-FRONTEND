@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { avisar } from "../utils/avisar";
-import { useDescartar } from "../utils/useDescartar";
+import { useCambios, useDescartar } from "../utils/useDescartar";
 import { api } from "../utils/mantenimiento";
 import { INP } from "../utils/cotizacionItems";
 
@@ -40,8 +40,8 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
   const [elegidos, setElegidos] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [tocado, setTocado] = useState(false);
-  const { cerrar, dialogo } = useDescartar(tocado, onClose);
+  const cambios = useCambios(form);
+  const { cerrar, dialogo } = useDescartar(cambios || elegidos.length !== equipos.length, onClose);
 
   useEffect(() => {
     api(`/vinculos/ot/${padre._id}`).then((lista) => { setEquipos(lista); setElegidos(lista.map((e) => e._id)); }).catch((e) => setError(e.message));
@@ -81,7 +81,7 @@ export default function ModalNuevaSubOT({ padre, onClose, onCreada }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onChange={() => setTocado(true)}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">

@@ -26,7 +26,7 @@ export default function DocumentosAnteriores({ empresas }) {
   const clave = `${tipo}/${empresaId}`;
 
   const [datos, setDatos] = useState(null); // { clave, total, conSugerencia, filas }
-  const [eligiendo, setEligiendo] = useState(null); // { fila, equipos ya elegidos }
+  const [eligiendo, setEligiendo] = useState(null); // { fila, equipos ya elegidos, tipo y empresa de la fila }
   const [guardando, setGuardando] = useState("");
   const [error, setError] = useState("");
 
@@ -38,16 +38,17 @@ export default function DocumentosAnteriores({ empresas }) {
   useEffect(() => olvidarLocal, []);
   const actual = datos?.clave === clave ? datos : null;
 
-  const cambiar = (nuevo) => { setError(""); setParams({ empresa: empresaId, tipo, ...nuevo }, { replace: true }); };
-  const vincular = async (fila, equipos) => {
+  const cambiar = (nuevo) => { olvidarLocal(); setError(""); setParams({ empresa: empresaId, tipo, ...nuevo }, { replace: true }); };
+  // `de`: { tipo, empresa } de la fila. El aviso puede llegar cuando ya se está mirando otra lista.
+  const vincular = async (fila, equipos, de) => {
     const cambia = !!eligiendo?.enlazado;
     setEligiendo(null);
-    if (!equipos.length && !cambia) return;
+    if (!equipos.length && !cambia) return avisar(`No elegiste equipos: ${fila.numero} sigue sin enlazar.`);
     setGuardando(fila._id);
     try {
-      await api(`/vinculos/${tipo}/${fila._id}`, "PUT", { activos: equipos.map((a) => a._id) });
+      await api(`/vinculos/${de.tipo}/${fila._id}`, "PUT", { activos: equipos.map((a) => a._id) });
       avisar(equipos.length ? `${fila.numero} quedó en el historial de ${equipos.map((a) => a.nombre).join(", ")}.` : `${fila.numero} quedó sin equipos.`,
-        { accion: { local: true, texto: "Cambiar", hacer: () => setEligiendo({ fila, equipos, enlazado: true }) } });
+        { accion: { local: true, texto: "Cambiar", hacer: () => setEligiendo({ fila, equipos, enlazado: true, tipo: de.tipo, empresa: de.empresa }) } });
       cargar();
     } catch (e) {
       avisar(e.message, { error: true });
@@ -90,12 +91,12 @@ export default function DocumentosAnteriores({ empresas }) {
                 </div>
                 <div className="flex flex-col items-start md:items-end gap-1.5">
                   {f.sugerencias.map((s) => (
-                    <button key={s._id} type="button" disabled={!!guardando} onClick={() => vincular(f, [s])}
+                    <button key={s._id} type="button" disabled={!!guardando} onClick={() => vincular(f, [s], { tipo, empresa })}
                       className="text-sm text-left md:text-right bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100 disabled:opacity-50">
                       Enlazar con {s.nombre} ({s.codigo})<span className="block text-xs">{s.motivo}</span>
                     </button>
                   ))}
-                  <button type="button" disabled={!!guardando} onClick={() => setEligiendo({ fila: f, equipos: f.sugerencias })} className="text-sm text-blue-600 hover:underline disabled:opacity-50">
+                  <button type="button" disabled={!!guardando} onClick={() => setEligiendo({ fila: f, equipos: f.sugerencias, tipo, empresa })} className="text-sm text-blue-600 hover:underline disabled:opacity-50">
                     {guardando === f._id ? "Guardando…" : f.sugerencias.length ? "Elegir otros" : "Elegir del árbol"}
                   </button>
                 </div>
@@ -104,9 +105,9 @@ export default function DocumentosAnteriores({ empresas }) {
           </ul>
         </>
       )}
-      {eligiendo && empresa && (
-        <SelectorActivos empresa={empresa} planta={eligiendo.fila.planta} elegidos={eligiendo.equipos.map((s) => s._id)}
-          onClose={() => setEligiendo(null)} onListo={(lista) => vincular(eligiendo.fila, lista)} />
+      {eligiendo && (
+        <SelectorActivos empresa={eligiendo.empresa} planta={eligiendo.fila.planta} elegidos={eligiendo.equipos.map((s) => s._id)}
+          onClose={() => setEligiendo(null)} onListo={(lista) => vincular(eligiendo.fila, lista, eligiendo)} />
       )}
     </div>
   );

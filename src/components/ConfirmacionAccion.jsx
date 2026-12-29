@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useEscapeSuelto } from "../utils/useEscapeSuelto";
 
 // Confirmación propia (NO window.confirm) — en la app de Electron, el
 // diálogo nativo de window.confirm() puede dejar la ventana sin foco de
@@ -12,9 +13,10 @@ import { useEffect, useRef } from "react";
 export default function ConfirmacionAccion({ mensaje, onCancelar, onConfirmar, procesando, textoConfirmar = "Confirmar", textoCancelar = "Cancelar", error }) {
   // El botón seguro, al abrir y al terminar de procesar: deshabilitarlo le quita el foco, y sin foco Esc no llega.
   const seguro = useRef(null);
+  const ventana = useEscapeSuelto(() => { if (!procesando) onCancelar(); });
   useEffect(() => { if (!procesando) seguro.current?.focus(); }, [procesando]);
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-label={typeof mensaje === "string" ? mensaje : "Confirmar"}
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4" ref={ventana} role="alertdialog" aria-modal="true" aria-label={typeof mensaje === "string" ? mensaje : "Confirmar"}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (!procesando) onCancelar(); } }}>
       <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm">
         <p className="text-sm text-gray-700 mb-6">{mensaje}</p>

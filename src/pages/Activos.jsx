@@ -62,10 +62,11 @@ export default function Activos() {
     let vigente = true; // descarta la respuesta de un nodo que ya no es el elegido
     pedir(`/activos/${seleccion}`, "No se pudo abrir el activo.")
       .then((d) => { if (vigente) { setDetalle(d); fallo("ficha"); } })
-      .catch((e) => { if (vigente) fallo("ficha", e.message); });
+      .catch((e) => { if (vigente) fallo("ficha", { de: seleccion, mensaje: e.message }); });
     return () => { vigente = false; };
   }, [seleccion, existe, intento, fallo]);
 
+  const sinFicha = existe && errores.ficha?.de === seleccion && errores.ficha.mensaje;
   const elegir = (nodo) => setParams({ empresa: empresaId, ...(nodo ? { nodo: nodo._id } : {}), ...(tab ? { tab } : {}) });
   const cambiarTab = (t) => setParams({ empresa: empresaId, nodo: seleccion, tab: t }, { replace: true });
   const guardado = (activo, mensaje) => { setModal(null); avisar(mensaje || `Se guardó ${activo.nombre}.`); setDetalle(activo); cargarArbol(empresaId); };
@@ -133,8 +134,8 @@ export default function Activos() {
             onEditar={() => setModal({ tipo: "editar" })} onTrasladar={() => setModal({ tipo: "trasladar" })}
             onEliminado={(a) => { elegir({ _id: a.padre || a.planta }); cargarArbol(empresaId); }} />
         )}
-        {!planta && !actual && existe && errores.ficha && <ErrorCarga mensaje={errores.ficha} onReintentar={() => setIntento((n) => n + 1)} />}
-        {!planta && !actual && !cargando && !(existe && errores.ficha) && (
+        {!planta && !actual && sinFicha && <ErrorCarga mensaje={sinFicha} onReintentar={() => setIntento((n) => n + 1)} />}
+        {!planta && !actual && !cargando && !sinFicha && (
           <p className="text-sm text-gray-500 text-center mt-24">
             {seleccion && existe ? "Cargando…" : seleccion && activos.length > 0 ? "Este activo ya no existe." : "Elige un elemento del árbol para ver su ficha."}
           </p>

@@ -32,6 +32,7 @@ function ModalHoja({ hoja, estrategias, especialidades, onClose, onListo }) {
   // Los paquetes son de cada estrategia: al cambiarla, las marcas de las tareas ya no valen.
   const cambiarEstrategia = (e) => {
     const { estrategia: antes, tareas } = f;
+    olvidarLocal(); // una tarea quitada antes volvería con paquetes de la otra estrategia
     setF({ ...f, estrategia: e.target.value, tareas: tareas.map((t) => ({ ...t, paquetes: [] })) });
     const marcadas = new Map(tareas.filter((t) => t.paquetes.length).map((t) => [t.clave, t.paquetes]));
     if (!marcadas.size) return;

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { avisar } from "../utils/avisar";
-import { useDescartar } from "../utils/useDescartar";
+import { useCambios, useDescartar } from "../utils/useDescartar";
 import SelectorEmpresas from "./SelectorEmpresas";
 import ListaEquipos from "./ListaEquipos";
 
@@ -46,8 +46,6 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
   const [empresasOpen, setEmpresasOpen] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [tocado, setTocado] = useState(false);
-  const { cerrar, dialogo } = useDescartar(tocado, onClose);
   const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
   const [listaEmpresaAbierta, setListaEmpresaAbierta] = useState(false);
 
@@ -56,7 +54,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
 
   useEffect(() => {
     fetchAuth("/ordenes-trabajo/siguiente-numero-ot").then((r) =>
-      r.ok && r.json().then((d) => setForm((f) => ({ ...f, numeroOT: d.siguiente })))
+      r.ok && r.json().then((d) => setForm((f) => ({ ...f, numeroOT: f.numeroOT || d.siguiente })))
     );
     cargarEmpresas();
     // Encargado Prueba / Encargado Intervención se eligen entre los
@@ -100,6 +98,10 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
     setListaEmpresaAbierta(true);
     if (form.empresa) setForm((f) => ({ ...f, empresa: "", planta: "", personaContacto: "" }));
   };
+
+  // Sin lo que el formulario llena solo.
+  const cambios = useCambios({ ...form, numeroOT: "", empresa: "", busquedaEmpresa, equipos: equipos.length });
+  const { cerrar, dialogo } = useDescartar(cambios, onClose);
 
   const guardar = async () => {
     if (!form.numeroOT.trim()) return setError("El N° de Orden de Trabajo es obligatorio.");
@@ -158,7 +160,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onChange={() => setTocado(true)}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">

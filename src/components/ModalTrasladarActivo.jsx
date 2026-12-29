@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fetchAuth, mensajeError } from "../utils/fetchAuth";
 import { HIJOS_PERMITIDOS } from "../utils/activos";
+import { useDescartar } from "../utils/useDescartar";
 import ArbolActivos from "./ArbolActivos";
 
 const quitarNodo = (nodos, id) =>
@@ -11,6 +12,7 @@ export default function ModalTrasladarActivo({ activo, arbol, onClose, onGuardad
   const [motivo, setMotivo] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const { cerrar, dialogo, ventana } = useDescartar(!!destino || !!motivo.trim(), onClose);
   const lugarActual = activo.padre || activo.planta;
   const noSirve = (n) => !n.activo || n._id === lugarActual || !HIJOS_PERMITIDOS[n.tipo].includes(activo.tipo);
 
@@ -31,8 +33,8 @@ export default function ModalTrasladarActivo({ activo, arbol, onClose, onGuardad
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true"
-      aria-label="Trasladar activo" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" ref={ventana} role="dialog" aria-modal="true"
+      aria-label="Trasladar activo" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(); } }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-800">Trasladar {activo.nombre}</h3>
@@ -48,13 +50,14 @@ export default function ModalTrasladarActivo({ activo, arbol, onClose, onGuardad
           </label>
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <div className="flex items-center justify-end gap-3">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
+            <button type="button" onClick={cerrar} className="btn-secondary">Cancelar</button>
             <button type="button" onClick={trasladar} disabled={!destino || guardando} className="btn-primary disabled:opacity-50">
               {guardando ? "Trasladando…" : destino ? `Trasladar a ${destino.nombre}` : "Trasladar"}
             </button>
           </div>
         </div>
       </div>
+      {dialogo}
     </div>
   );
 }

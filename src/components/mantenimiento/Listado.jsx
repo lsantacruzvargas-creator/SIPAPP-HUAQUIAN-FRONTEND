@@ -27,6 +27,7 @@ export default function Listado({ explicacion, nuevo, onNuevo, filas, columnas, 
         <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={`Buscar por ${buscarPor}`} aria-label="Buscar" className="input-field sm:max-w-sm" />
         {filtros}
       </div>
+      {filas && error && <ErrorCarga mensaje={`La lista puede no estar al día. ${error}`} onReintentar={recargar} className="" />}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <TablaScroll className="overflow-x-auto" fija scrollKey={pag.pagina}>
           <table className="w-full text-sm min-w-[640px]">
