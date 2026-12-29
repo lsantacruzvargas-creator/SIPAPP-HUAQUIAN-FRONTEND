@@ -18,6 +18,7 @@ export function getUsuario() {
 export function logout() {
   sessionStorage.removeItem("token");
   sessionStorage.removeItem("usuario");
+  rutasPortal.clear();
 }
 
 // /uploads exige auth (authMiddleware, igual que /api) pero vive fuera de
@@ -29,9 +30,13 @@ export function logout() {
 // /uploads usan el componente ImagenProtegida o abrirArchivoProtegido()
 // (ambos hacen el fetch acá y arman una Object URL de blob, nunca exponen
 // la URL real con el token).
+// Un cliente no llega a /uploads: su portal anota acá por qué ruta suya se pide cada foto
+// de un informe, y la vista y los PDF del informe siguen usando la ruta original.
+export const rutasPortal = new Map();
+
 export const fetchUpload = (ruta) => {
   const token = getToken();
-  return fetch(`${BASE}${ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  return fetch(`${BASE}${rutasPortal.get(ruta) || ruta}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
 };
 
 // Para "ver en pestaña nueva" (click en una miniatura, un PDF, etc.): trae el

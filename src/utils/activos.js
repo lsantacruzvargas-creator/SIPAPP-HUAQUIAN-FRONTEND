@@ -26,6 +26,8 @@ export const CRITICIDAD_CHIP = {
 export const CLASES_ARCHIVO = {
   manual: "Manual", plano: "Plano", programa: "Programa", parametros: "Parámetros", foto: "Foto", otro: "Otro",
 };
+// Igual que archivoVisible en Backend/src/utils/portal.js: sin marcar, solo los manuales.
+export const visibleParaCliente = (archivo) => archivo.visibleCliente ?? archivo.clase === "manual";
 export const CONTADORES = { horas: "Horas de operación", ciclos: "Ciclos", km: "Kilómetros" };
 
 const ROLES_EDITAN = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente"];

@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
+import { nombreEmpresa } from "../utils/activos";
 import TablaScroll from "../components/TablaScroll";
+import ErrorCarga from "../components/ErrorCarga";
 
-const ROLES = ["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "almacenero", "asistente", "supervisor", "jefatura", "facturacion", "planner", "coordinadora"];
+const ROLES = ["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "almacenero", "asistente", "supervisor", "jefatura", "facturacion", "planner", "coordinadora", "cliente"];
 // "asistente" es el valor de rol real (DB/JWT/permisos) — solo se renombra
 // la etiqueta visible a "Administración", nunca el valor almacenado.
-const ROL_LABEL = { asistente: "Administración", tecnico_prueba: "Técnico de Prueba", tecnico_intervencion: "Técnico de Intervención" };
+const ROL_LABEL = { asistente: "Administración", tecnico_prueba: "Técnico de Prueba", tecnico_intervencion: "Técnico de Intervención", cliente: "Cliente" };
 const labelRol = (rol) => ROL_LABEL[rol] ?? rol;
 
 const badgeRol = (rol) => {
@@ -20,12 +22,52 @@ const badgeRol = (rol) => {
   if (rol === "facturacion") return "bg-emerald-50 text-emerald-700";
   if (rol === "planner")     return "bg-fuchsia-50 text-fuchsia-700";
   if (rol === "coordinadora") return "bg-rose-50 text-rose-700";
+  if (rol === "cliente")     return "bg-blue-50 text-blue-700";
   return "bg-gray-100 text-gray-500";
 };
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 w-full";
 
 // ── Modal Usuario ────────────────────────────────────────────────────────────
+// Qué ve un usuario cliente en su portal: una empresa y, si se quiere, solo algunas de sus plantas.
+function AmbitoCliente({ empresas, empresa, plantas, onCambio }) {
+  const elegida = empresas.find((e) => e._id === empresa);
+  // Una planta asignada pudo borrarse de la empresa: sigue limitando, pero ya no se puede marcar.
+  const vigentes = plantas.filter((id) => elegida?.plantas?.some((p) => p._id === id));
+  const alternar = (id) => onCambio({ plantas: vigentes.includes(id) ? vigentes.filter((p) => p !== id) : [...vigentes, id] });
+  return (
+    <div className="space-y-3 border-t border-gray-100 pt-4">
+      <label className="block"><span className="text-xs text-gray-500 block mb-1">Empresa del cliente</span>
+        <select value={empresa} onChange={(e) => onCambio({ empresa: e.target.value, plantas: [] })} className={INP}>
+          <option value="">Elige una empresa</option>
+          {empresas.map((e) => <option key={e._id} value={e._id}>{nombreEmpresa(e)}</option>)}
+        </select>
+      </label>
+      {elegida?.plantas?.length > 0 && (
+        <fieldset>
+          <legend className="text-xs text-gray-500 mb-1">Plantas que puede ver</legend>
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {elegida.plantas.map((p) => (
+              <label key={p._id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" checked={plantas.includes(p._id)} onChange={() => alternar(p._id)} className="accent-gray-800 w-4 h-4" />
+                {p.nombre || "Planta sin nombre"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {elegida && (
+        <p className="text-xs text-gray-500">
+          {plantas.length > 0 && !vigentes.length ? (
+            <>La planta que tenía asignada ya no existe, así que no ve nada. Marca otra o{" "}
+              <button type="button" onClick={() => onCambio({ plantas: [] })} className="text-blue-700 underline">permite toda la empresa</button>.</>
+          ) : plantas.length ? "Verá solo las plantas marcadas y los documentos cuyos equipos estén todos en ellas." : "Sin plantas marcadas, verá toda la empresa."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ModalUsuario({ usuario, onClose, onGuardado }) {
   const esEdicion = !!usuario;
   const [form, setForm] = useState({
@@ -34,7 +76,19 @@ function ModalUsuario({ usuario, onClose, onGuardado }) {
     password: "",
     rol:      usuario?.rol      ?? "tecnico",
     activo:   usuario?.activo   ?? true,
+    empresa:  usuario?.empresa  ?? "",
+    plantas:  usuario?.plantas  ?? [],
   });
+  const esCliente = form.rol === "cliente";
+  // El personal no se convierte en cliente ni al revés (lo valida el servidor).
+  const roles = !esEdicion ? ROLES : ROLES.filter((r) => (r === "cliente") === (usuario.rol === "cliente"));
+  const [empresas, setEmpresas] = useState(null);
+  const [errorEmpresas, setErrorEmpresas] = useState(false);
+  const cargarEmpresas = useCallback(() =>
+    fetchAuth("/empresas").then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d) => { setEmpresas(d.sort((a, b) => nombreEmpresa(a).localeCompare(nombreEmpresa(b), "es"))); setErrorEmpresas(false); })
+      .catch(() => setErrorEmpresas(true)), []);
+  useEffect(() => { if (esCliente) cargarEmpresas(); }, [esCliente, cargarEmpresas]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError]   = useState("");
 
@@ -52,10 +106,15 @@ function ModalUsuario({ usuario, onClose, onGuardado }) {
       setError("La contraseña es obligatoria para nuevos usuarios.");
       return;
     }
+    if (esCliente && !form.empresa) {
+      setError("Elige la empresa del cliente.");
+      return;
+    }
     setError("");
     setGuardando(true);
     const payload = { ...form };
     if (esEdicion && !payload.password) delete payload.password;
+    if (!esCliente) { delete payload.empresa; delete payload.plantas; }
 
     const res = await fetchAuth(
       esEdicion ? `/usuarios/${usuario._id}` : "/usuarios",
@@ -105,7 +164,7 @@ function ModalUsuario({ usuario, onClose, onGuardado }) {
             <div>
               <label className="text-xs text-gray-500 block mb-1">Rol</label>
               <select name="rol" value={form.rol} onChange={handleChange} className={INP}>
-                {ROLES.map((r) => <option key={r} value={r}>{labelRol(r)}</option>)}
+                {roles.map((r) => <option key={r} value={r}>{labelRol(r)}</option>)}
               </select>
             </div>
             {esEdicion && (
@@ -117,6 +176,11 @@ function ModalUsuario({ usuario, onClose, onGuardado }) {
               </div>
             )}
           </div>
+          {esCliente && errorEmpresas && <ErrorCarga mensaje="No se pudieron cargar las empresas." onReintentar={cargarEmpresas} className="" />}
+          {esCliente && !errorEmpresas && !empresas && <p className="text-sm text-gray-500">Cargando empresas…</p>}
+          {esCliente && !errorEmpresas && empresas && (
+            <AmbitoCliente empresas={empresas} empresa={form.empresa} plantas={form.plantas} onCambio={(c) => { setError(""); setForm((f) => ({ ...f, ...c })); }} />
+          )}
           {error && <p className="text-xs text-red-500">{error}</p>}
         </div>
 

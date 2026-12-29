@@ -117,6 +117,7 @@ Sistema aparte de las notas de avance simples (`Informe`, backend `/api/informes
   - Precargar un `<input type="date">` al editar: `aInputFecha(fecha)`. Para "hoy": `fechaHoyLima()`.
   - Filtros por año/mes: `anioLima` / `mesLima`.
   - Los registros anteriores al 2026-09-28 guardaron las fechas sin hora a medianoche UTC exacta (no se migraron). `fecha.js` lee ese valor exacto como día calendario en UTC, así se ven con su día correcto junto a los nuevos, que llegan a medianoche Lima.
+- Portal de clientes (`src/pages/Portal.jsx`, rol `cliente`): marco propio, solo consulta, y pide todo a `/api/portal`. Las fotos de un informe pasan por `rutasPortal` (`src/utils/fetchAuth.js`), porque el cliente no llega a `/uploads`.
 - Resultado de una acción: `avisar(texto, { error, accion })` (`src/utils/avisar.js`), visible sin importar el scroll. Una carga que falla usa `ErrorCarga` con Reintentar, nunca una tabla vacía. Un formulario con cambios pregunta antes de cerrarse con `useDescartar`. Los errores de guardar van junto al botón y muestran el `mensaje` del servidor.
 - Nunca `window.alert`/`confirm`/`prompt` — en Electron son diálogos nativos del SO que pueden dejar el foco de teclado/mouse sin volver al `BrowserWindow` (bug real confirmado en este proyecto). Usar siempre un modal de confirmación propio en React.
 
