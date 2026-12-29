@@ -4,8 +4,10 @@ import Modal, { Campo } from "../mantenimiento/Modal";
 import { avisar } from "../../utils/avisar";
 import { formatearFecha } from "../../utils/fecha";
 import { vencimiento } from "../../utils/proyectos";
+import { useBorrador } from "../../utils/useBorrador";
 import { AbrirArchivo, SubirArchivos } from "./ArchivosProyecto";
 import ModalMotivo from "./ModalMotivo";
+import { ListaNotas, NuevaNota } from "./NotasTarea";
 import SelectPersona from "./SelectPersona";
 
 function ModalTarea({ tarea, personas, cambiar, onClose }) {
@@ -33,7 +35,8 @@ function ModalTarea({ tarea, personas, cambiar, onClose }) {
 
 export default function TareaProyecto({ tarea, proyecto, clave, personas, cambiar, recargar }) {
   const [marcando, setMarcando] = useState(null); // lo que se ve mientras el servidor confirma
-  const [abierto, setAbierto] = useState(""); // editar | no_aplica | quitar | adjuntar
+  const [nota, setNota] = useBorrador(`nota-tarea:${tarea._id}`);
+  const [abierto, setAbierto] = useState(nota ? "adjuntar" : ""); // editar | no_aplica | quitar | adjuntar
   const [quitando, setQuitando] = useState(false);
   const [error, setError] = useState("");
   const { puede } = proyecto;
@@ -86,13 +89,15 @@ export default function TareaProyecto({ tarea, proyecto, clave, personas, cambia
         </div>
         <div className="flex flex-wrap gap-x-4 md:flex-nowrap md:shrink-0 md:self-start">
           {puede.tareas && accion("Editar", () => setAbierto("editar"))}
-          {puede.archivos && !noAplica && accion(abierto === "adjuntar" ? "Cerrar" : "Adjuntar", () => setAbierto(abierto === "adjuntar" ? "" : "adjuntar"))}
+          {puede.anotar && !noAplica && accion(abierto === "adjuntar" ? "Cerrar" : "Adjuntar", () => setAbierto(abierto === "adjuntar" ? "" : "adjuntar"))}
           {puede.tareas && estado === "pendiente" && (!tarea.obligatoria || puede.noAplicaObligatoria) && accion("No aplica", () => setAbierto("no_aplica"))}
           {puede.tareas && noAplica && accion("Sí aplica", () => marcar("pendiente"))}
-          {puede.tareas && !tarea.obligatoria && accion("Quitar", () => { setError(""); setAbierto("quitar"); })}
+          {puede.tareas && !tarea.obligatoria && !tarea.notas.length && accion("Quitar", () => { setError(""); setAbierto("quitar"); })}
         </div>
         </div>
-        {abierto === "adjuntar" && <SubirArchivos proyectoId={proyecto._id} etapa={clave} tarea={tarea._id} recargar={recargar} />}
+        <ListaNotas tarea={tarea} cambiar={cambiar} />
+        {abierto === "adjuntar" && puede.anotar && !noAplica && <NuevaNota tarea={tarea} texto={nota} setTexto={setNota} cambiar={cambiar} />}
+        {abierto === "adjuntar" && puede.archivos && !noAplica && <SubirArchivos proyectoId={proyecto._id} etapa={clave} tarea={tarea._id} recargar={recargar} />}
       </div>
       {abierto === "editar" && <ModalTarea tarea={tarea} personas={personas} cambiar={cambiar} onClose={cerrar} />}
       {abierto === "no_aplica" && (

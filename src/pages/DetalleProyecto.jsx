@@ -59,7 +59,7 @@ function Cabecera({ proyecto, volver, cambiar }) {
       </div>
       {proyecto.estado !== "activo" && (
         <p className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
-          El proyecto está {ESTADO_UNO[proyecto.estado].toLowerCase()}: se puede consultar y anotar en la bitácora, pero no modificar.
+          El proyecto está {ESTADO_UNO[proyecto.estado].toLowerCase()}: se puede consultar y anotar en la bitácora{proyecto.puede.anotar && " y en las tareas"}, pero no modificar.
           {proyecto.motivoEstado && ` Motivo: ${proyecto.motivoEstado}`}
         </p>
       )}
