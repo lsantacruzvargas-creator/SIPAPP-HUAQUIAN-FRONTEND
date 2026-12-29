@@ -32,6 +32,7 @@ import Mantenimiento from "./pages/Mantenimiento";
 import Proyectos from "./pages/Proyectos";
 import Plantillas from "./pages/PlantillasProyecto";
 import DetalleProyecto from "./pages/DetalleProyecto";
+import Portal from "./pages/Portal";
 import NotFound from "./pages/NotFound";
 import { ROLES_CREAN, ROLES_PROYECTOS } from "./utils/proyectos";
 
@@ -64,6 +65,7 @@ function HomeRedirect() {
   if (!token || !usuario) return <Navigate to="/login" replace />;
   if (["tecnico", "tecnico_prueba", "tecnico_intervencion", "supervisor", "planner", "asistente", "coordinadora"].includes(usuario.rol)) return <Navigate to="/ordenes-trabajo" replace />;
   if (usuario.rol === "proyectos") return <Navigate to="/proyectos" replace />;
+  if (usuario.rol === "cliente") return <Navigate to="/portal" replace />;
   if (usuario.rol === "jefatura") return <Navigate to="/aprobaciones" replace />;
   if (usuario.rol === "facturacion") return <Navigate to="/facturas" replace />;
   if (usuario.rol === "almacenero") return <Navigate to="/almacen" replace />;
@@ -306,6 +308,8 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route path="/portal/:seccion?" element={<ProtectedRoute roles={["cliente"]}><Portal /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>

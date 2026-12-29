@@ -4,7 +4,7 @@ import { fetchAuth, uploadAuth, mensajeError, getUsuario } from "../utils/fetchA
 import { formatearFecha, formatearFechaHora, fechaHoyLima, aInputFecha } from "../utils/fecha";
 import { abrirODescargar, extension, formatoTamano } from "../utils/archivos";
 import {
-  TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, puedeEditarActivos, puedeEliminarEnActivos,
+  TIPOS, HIJOS_PERMITIDOS, CRITICIDAD_CHIP, CLASES_ARCHIVO, CONTADORES, valorActual, visibleParaCliente, puedeEditarActivos, puedeEliminarEnActivos,
 } from "../utils/activos";
 import { avisar } from "../utils/avisar";
 import { api, cuandoToca, frecuencia } from "../utils/mantenimiento";
@@ -238,6 +238,20 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
     setSubiendo(false);
   };
 
+  const [cambiando, setCambiando] = useState("");
+  const mostrarAlCliente = async (archivo, visibleCliente) => {
+    setCambiando(archivo._id);
+    setError("");
+    try {
+      const res = await fetchAuth(`/activos/${activo._id}/archivos/${archivo._id}`, { method: "PATCH", body: JSON.stringify({ visibleCliente }) });
+      if (res.ok) { onCambio(await res.json()); avisar(visibleCliente ? `El cliente ya puede ver ${archivo.nombre}.` : `El cliente ya no ve ${archivo.nombre}.`); }
+      else setError(await mensajeError(res, "No se pudo cambiar quién ve el archivo."));
+    } catch {
+      setError("Error de conexión con el servidor.");
+    }
+    setCambiando("");
+  };
+
   const eliminar = async () => {
     setEliminando(true);
     setError("");
@@ -264,6 +278,12 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
               <p className="text-xs text-gray-500">
                 {[CLASES_ARCHIVO[a.clase], a.version && `versión ${a.version}`, formatoTamano(a.tamano), formatearFecha(a.fecha), a.subidoPor].filter(Boolean).join(" · ")}
               </p>
+              {puedeSubir && (
+                <label className="mt-1 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                  <input type="checkbox" checked={visibleParaCliente(a)} disabled={cambiando === a._id} onChange={(e) => mostrarAlCliente(a, e.target.checked)} />
+                  Visible para el cliente
+                </label>
+              )}
             </div>
             {puedeEliminar && <button type="button" onClick={() => setPorEliminar(a)} className="text-xs text-red-600 hover:underline shrink-0">Eliminar</button>}
           </li>
@@ -283,7 +303,7 @@ function Archivos({ activo, puedeSubir, puedeEliminar, onCambio }) {
             {subiendo ? "Subiendo…" : "Subir archivo"}
             <input type="file" multiple disabled={subiendo} className="hidden" onChange={(e) => { subir(e.target.files); e.target.value = ""; }} />
           </label>
-          <p className="text-xs text-gray-500 basis-full">Hasta 50 MB por archivo.</p>
+          <p className="text-xs text-gray-500 basis-full">Hasta 50 MB por archivo. Los manuales quedan visibles para el cliente en su portal; lo demás, solo si lo marcas.</p>
         </div>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
