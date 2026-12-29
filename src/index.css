@@ -247,3 +247,7 @@ input[type="number"] {
     @apply bg-white rounded-xl shadow-sm border border-gray-100 p-5;
   }
 }
+
+/* Fila elegida del árbol de activos: en oscuro sus textos azules se aclaran, así que el fondo se oscurece. */
+.fila-elegida { background-color: #eff6ff; }
+[data-theme="oscuro"] .fila-elegida { background-color: #1e3a5f; }

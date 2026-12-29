@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TIPOS } from "../utils/activos";
+import { TIPOS, HIJOS_PERMITIDOS } from "../utils/activos";
 
 const TRAZO = {
   planta: "M3 21V10l6 4v-4l6 4V4h6v17z",
@@ -18,16 +18,25 @@ export function IconoActivo({ tipo, className = "w-4 h-4" }) {
   );
 }
 
-function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, desplegarTodo, ruta }) {
+function Nodo({ nodo, nivel, seleccion, marcados, onElegir, onAgregar, deshabilitado, desplegarTodo, ruta }) {
   const [abiertoManual, setAbiertoManual] = useState(null);
   // Al buscar se despliega todo; si no, planta, nave y el camino hasta el elegido. El resto, a pedido.
   const abierto = desplegarTodo || (abiertoManual ?? (nivel < 2 || ruta.includes(nodo._id)));
   const elegido = marcados ? marcados.has(nodo._id) : seleccion === nodo._id;
-  const bloqueado = deshabilitado?.(nodo);
+  // Al elegir varios, una planta no se marca: se abre o, si está vacía, se le agrega el primer equipo.
+  const soloAbre = marcados && nodo.tipo === "planta";
+  const vacia = soloAbre && nodo.hijos.length === 0;
+  const agregable = onAgregar && nodo.activo && HIJOS_PERMITIDOS[nodo.tipo].length > 0;
+  const bloqueado = !soloAbre && deshabilitado?.(nodo);
+  const pulsar = () => {
+    if (!soloAbre) onElegir(nodo);
+    else if (!vacia) setAbiertoManual(!abierto);
+    else if (agregable) onAgregar(nodo);
+  };
 
   return (
     <li>
-      <div className={`flex items-center rounded-lg ${elegido ? "bg-blue-50" : "hover:bg-gray-50"}`} style={{ paddingLeft: nivel * 16 }}>
+      <div className={`flex items-center rounded-lg ${elegido ? "fila-elegida" : "hover:bg-gray-50"}`} style={{ paddingLeft: nivel * 16 }}>
         {nodo.hijos.length > 0 ? (
           <button type="button" onClick={() => setAbiertoManual(!abierto)} aria-expanded={abierto}
             aria-label={`${abierto ? "Cerrar" : "Abrir"} ${nodo.nombre}`} className="w-7 h-9 shrink-0 flex items-center justify-center text-gray-400 hover:text-gray-700">
@@ -36,21 +45,25 @@ function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, despl
             </svg>
           </button>
         ) : <span className="w-7 shrink-0" />}
-        <button type="button" onClick={() => onElegir(nodo)} disabled={bloqueado}
-          {...(marcados ? { role: "checkbox", "aria-checked": elegido } : { "aria-current": elegido || undefined })}
+        <button type="button" onClick={pulsar} disabled={bloqueado}
+          {...(soloAbre ? {} : marcados ? { role: "checkbox", "aria-checked": elegido } : { "aria-current": elegido || undefined })}
           className={`flex-1 min-w-0 min-h-9 py-1 pr-2 flex items-center gap-2 text-left text-sm disabled:opacity-40 ${
             elegido ? "text-blue-700 font-semibold" : "text-gray-700"
           }`}>
-          {marcados && !bloqueado && <input type="checkbox" checked={elegido} readOnly tabIndex={-1} aria-hidden="true" className="pointer-events-none shrink-0" />}
+          {marcados && !soloAbre && !bloqueado && <input type="checkbox" checked={elegido} readOnly tabIndex={-1} aria-hidden="true" className="pointer-events-none shrink-0" />}
           <IconoActivo tipo={nodo.tipo} />
-          <span className={`min-w-0 ${nodo.activo ? "" : "line-through text-gray-400"}`}>{nodo.nombre}</span>
+          <span className={`min-w-0 ${nodo.activo ? "" : "line-through text-gray-400"}`}>{nodo.nombre}{vacia && <span className="text-gray-500">, sin equipos</span>}</span>
           {nodo.codigo && <span className={`ml-auto pl-2 text-[11px] font-mono shrink-0 ${elegido ? "text-blue-500" : "text-gray-400"}`}>{nodo.codigo}</span>}
         </button>
+        {agregable && (
+          <button type="button" onClick={() => onAgregar(nodo)} aria-label={`Agregar equipo en ${nodo.nombre}`} title={`Agregar equipo en ${nodo.nombre}`}
+            className="shrink-0 min-h-9 px-2 text-sm font-medium text-blue-700 hover:underline">+ Agregar</button>
+        )}
       </div>
       {abierto && nodo.hijos.length > 0 && (
         <ul>
           {nodo.hijos.map((h) => (
-            <Nodo key={h._id} nodo={h} nivel={nivel + 1} seleccion={seleccion} marcados={marcados} onElegir={onElegir}
+            <Nodo key={h._id} nodo={h} nivel={nivel + 1} seleccion={seleccion} marcados={marcados} onElegir={onElegir} onAgregar={onAgregar}
               deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} />
           ))}
         </ul>
@@ -59,12 +72,12 @@ function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, despl
   );
 }
 
-// Con `marcados` (Set de ids) se eligen varios; sin él, uno (`seleccion`).
-export default function ArbolActivos({ arbol, seleccion, marcados, onElegir, deshabilitado, desplegarTodo = false, ruta = [] }) {
+// Con `marcados` (Set de ids) se eligen varios; sin él, uno (`seleccion`). `onAgregar(nodo)`: crear algo dentro de ese nodo.
+export default function ArbolActivos({ arbol, seleccion, marcados, onElegir, onAgregar, deshabilitado, desplegarTodo = false, ruta = [] }) {
   return (
     <ul>
       {arbol.map((n) => (
-        <Nodo key={n._id} nodo={n} nivel={0} seleccion={seleccion} marcados={marcados} onElegir={onElegir}
+        <Nodo key={n._id} nodo={n} nivel={0} seleccion={seleccion} marcados={marcados} onElegir={onElegir} onAgregar={onAgregar}
           deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} />
       ))}
     </ul>
