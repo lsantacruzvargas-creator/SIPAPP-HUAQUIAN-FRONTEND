@@ -74,6 +74,8 @@ electron/        # main.cjs (proceso principal Electron), preload
 | `/facturacion-electronica`, `/facturacion-electronica/emitir` | Comprobantes de Pago Electrónicos (CPE: Factura/Boleta/Nota) vía hub SUNAT |
 | `/facturacion-electronica/guias`, `/guias/emitir` | Guías de Remisión Electrónica (GRE, tipo Remitente/Transportista) |
 | `/aprobaciones` | Aprobación de Informes Técnicos |
+| `/proyectos`, `/proyectos/:id`, `/proyectos/plantillas` | Proyectos de automatización por etapas. Lo que se puede hacer lo decide `proyecto.puede`, que envía el servidor. La pestaña "Pruebas e informe" registra las pruebas en taller y en planta punto por punto (se guardan solas, desde el celular) y genera en PDF el acta para firmar y el informe de cierre (`utils/proyectoPdf.js`), sin montos ni notas. En Equipos se prevén los que se instalan, reemplazan o retiran, y "Registrar puesta en marcha" recién cambia el árbol. La pestaña Servicios enlaza cotizaciones y OT; las OC, facturas e informes aparecen solos. El rol `proyectos` ve ahí número y estado, sin montos, y no recibe cotizaciones, OC ni facturas en el resto del sistema (`utils/roles.js`) |
+| `/know-how/:seccion` | Banco de conocimiento: árbol por marca, familia, modelo y equipo (modelo + serie), con lo que se le hizo a cada uno y a otros del mismo modelo. "Repetir procedimiento" (`PanelRepetir.jsx`) abre la guía al lado de un informe en blanco (`bloquesEnBlanco`), y los procedimientos traen pasos para marcar. "Por clasificar" pasa al catálogo lo ya registrado en OT y Activos; "Catálogo" ordena marcas, familias y modelos. Esas dos solo las ven quienes ordenan (`utils/knowHow.js`) |
 | `/requerimientos` | Requerimientos de material de una OT (atención: salida/devolución/rechazo) |
 | `/tipo-cambio` | Tipo de cambio PEN/USD compartido |
 | `/reportes` | Reportes agregados |
@@ -117,6 +119,8 @@ Sistema aparte de las notas de avance simples (`Informe`, backend `/api/informes
   - Precargar un `<input type="date">` al editar: `aInputFecha(fecha)`. Para "hoy": `fechaHoyLima()`.
   - Filtros por año/mes: `anioLima` / `mesLima`.
   - Los registros anteriores al 2026-09-28 guardaron las fechas sin hora a medianoche UTC exacta (no se migraron). `fecha.js` lee ese valor exacto como día calendario en UTC, así se ven con su día correcto junto a los nuevos, que llegan a medianoche Lima.
+- Portal de clientes (`src/pages/Portal.jsx`, rol `cliente`): marco propio, solo consulta, y pide todo a `/api/portal`. Las fotos de un informe pasan por `rutasPortal` (`src/utils/fetchAuth.js`), porque el cliente no llega a `/uploads`.
+- Resultado de una acción: `avisar(texto, { error, accion })` (`src/utils/avisar.js`), visible sin importar el scroll. Una carga que falla usa `ErrorCarga` con Reintentar, nunca una tabla vacía. Un formulario con cambios pregunta antes de cerrarse con `useDescartar`. Los errores de guardar van junto al botón y muestran el `mensaje` del servidor.
 - Nunca `window.alert`/`confirm`/`prompt` — en Electron son diálogos nativos del SO que pueden dejar el foco de teclado/mouse sin volver al `BrowserWindow` (bug real confirmado en este proyecto). Usar siempre un modal de confirmación propio en React.
 
 ## Build de escritorio (Electron)

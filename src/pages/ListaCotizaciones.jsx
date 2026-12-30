@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import DosLineas from "../components/DosLineas";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import DetalleDocumento from "../components/DetalleDocumento";
@@ -252,6 +252,7 @@ export default function ListaCotizaciones() {
     oc: location.state?.filtroOC || "",
   });
   const [seleccionada, setSeleccionada] = useState(null);
+  const [params, setParams] = useSearchParams();
   const [importarOpen, setImportarOpen] = useState(false);
   const [importarCotizacionesOpen, setImportarCotizacionesOpen] = useState(false);
   const [nuevaOTOpen, setNuevaOTOpen] = useState(false);
@@ -345,6 +346,11 @@ export default function ListaCotizaciones() {
     });
 
   useEffect(() => { cargar(); }, []);
+
+  // ?cot=id abre esa cotización: así enlaza aquí el historial de un activo.
+  const enlazada = params.get("cot") && cotizaciones.find((c) => c._id === params.get("cot"));
+  const abierta = seleccionada || (enlazada && { tipo: "cotizacion", data: enlazada });
+  const cerrarDetalle = () => { setSeleccionada(null); if (params.has("cot")) setParams({}, { replace: true }); cargar(); };
 
   // Las OT creadas sin cotización (flujo directo) se muestran como filas propias,
   // marcadas con `_esOT`, para que también aparezcan en esta vista.
@@ -800,11 +806,11 @@ export default function ListaCotizaciones() {
       />
     )}
 
-    {seleccionada && (
+    {abierta && (
       <DetalleDocumento
-        tipo={seleccionada.tipo}
-        data={seleccionada.data}
-        onClose={() => { setSeleccionada(null); cargar(); }}
+        tipo={abierta.tipo}
+        data={abierta.data}
+        onClose={cerrarDetalle}
         onGuardadaCotizacion={(actualizada) => {
           setCotizaciones((prev) =>
             prev.map((c) => (c._id === actualizada._id ? actualizada : c))

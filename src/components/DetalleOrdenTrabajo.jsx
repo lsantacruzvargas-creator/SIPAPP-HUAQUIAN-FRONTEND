@@ -8,12 +8,16 @@ import { indicesLibresOC } from "../utils/cotizacionItems";
 import SelectorEmpresas from "./SelectorEmpresas";
 import ModalSeleccionarTipoInforme from "./ModalSeleccionarTipoInforme";
 import FormInformeTecnico from "./FormInformeTecnico";
+import SeguirInforme from "./knowHow/SeguirInforme";
 import VistaInformeTecnico from "./VistaInformeTecnico";
 import ModalNuevaSubOT from "./ModalNuevaSubOT";
 import ModalRequerimiento from "./ModalRequerimiento";
 import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
+import TarjetaEquipos from "./TarjetaEquipos";
+import ProyectoDeDocumento from "./proyectos/ProyectoDeDocumento";
+import { puedeEditarActivos } from "../utils/activos";
 import TablaScroll from "./TablaScroll";
 import ModalUnirPdf from "./ModalUnirPdf";
 import ModalGenerarGRE from "./ModalGenerarGRE";
@@ -21,12 +25,14 @@ import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import { exportarInformeTecnicoExcel, exportarInformesTecnicosExcelCombinado } from "../utils/informeTecnicoExcel";
 import { tipoInformePorValor } from "../utils/informesTecnicos";
+import { sinComercial } from "../utils/roles";
 import { exportarInformeBloquesPdf, exportarInformesBloquesPdfCombinado } from "../utils/informeBloquesPdf";
 import {
   FlujoNegocio, TarjetaRelacion, Chip, ParteConsolidada,
   badgePago, badgeGeneral, money, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError,
 } from "./detalleShared";
 import { fusionarBloqueo } from "../utils/bloqueoPago";
+import TarjetaMantenimiento from "./mantenimiento/TarjetaMantenimiento";
 import AvisoAccion from "./AvisoAccion";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 w-full transition";
@@ -87,21 +93,23 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   // Supervisor edita los campos de la OT y los Informes Técnicos, pero no
   // puede anularla. Igual que técnico, supervisor no ve el resto de la
   // cadena (Cotización/OC/Factura).
-  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora"].includes(rolActual);
+  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora", "proyectos"].includes(rolActual);
   // Mismos roles que crean una OT (puedeCrear en el backend).
-  const puedeDuplicar = ["admin", "asistente", "supervisor", "planner", "jefatura", "coordinadora"].includes(rolActual);
+  const puedeDuplicar = ["admin", "asistente", "supervisor", "planner", "jefatura", "coordinadora", "proyectos"].includes(rolActual);
   // Anular un documento queda reservado a Admin y Jefatura — Facturación ya
   // no puede. Desanular y cerrar/abrir la cadena a mano son exclusivos de admin.
   const puedeAnular = ["admin", "jefatura"].includes(rolActual);
   const esAdmin = rolActual === "admin";
   const esTecnico = ["tecnico", "tecnico_prueba", "tecnico_intervencion"].includes(rolActual);
-  const esVistaLimitada = esTecnico || ["supervisor", "planner"].includes(rolActual);
-  // Tabla de Servicios Externos: la ven todos los roles menos técnico.
-  const puedeVerServicios = !esTecnico;
+  const sinDocumentos = sinComercial(rolActual);
+  const esVistaLimitada = sinDocumentos || ["supervisor", "planner"].includes(rolActual);
+  // Tabla de Servicios Externos: lleva costos.
+  const puedeVerServicios = !sinDocumentos;
   // Mismo criterio que DetalleCotizacion.jsx/ModalNuevaCotizacion.jsx —
   // Planner puede ver el card de Cotización (ver más abajo) pero nunca su monto.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura"].includes(rolActual);
   const bloqueada = bloqueadoPorPago(ot, rolActual);
+  const esPreventiva = ot.origen === "preventivo";
   // Estado (Encargado Intervención) y Progreso (Encargado Prueba) son cards
   // independientes del fieldset principal — un técnico no edita el resto de
   // la OT, solo la tarjeta que le corresponde según si su nombre de usuario
@@ -165,11 +173,17 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   const [informesSeleccionados, setInformesSeleccionados] = useState([]);
   const [descargando, setDescargando] = useState(false);
 
+  // Con un solo equipo, la OT toma los datos de su ficha. No pisa lo que se esté escribiendo.
+  const tomarDatosEquipo = (datos) => {
+    setForm((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(datos).filter(([c]) => prev[c] === (ot[c] || ""))) }));
+    setOt((prev) => ({ ...prev, ...datos }));
+  };
+
   const cargarRelaciones = () => {
     Promise.all([
-      fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
-      fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
-      fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/cotizaciones").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/ordenes-compra").then(r => r.ok ? r.json() : []),
+      sinDocumentos ? [] : fetchAuth("/facturas").then(r => r.ok ? r.json() : []),
     ]).then(([cots, ocs, facts]) => {
       const cotId = ot.cotizacion?._id || ot.cotizacion;
       const cotResuelta =
@@ -548,7 +562,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     { tipo: "informe", activo: informes.length > 0, codigo: informes.length > 1 ? `${informes.length} informes` : informes[0]?.codigo },
     { tipo: "oc", activo: !!oc, codigo: oc?.codigo },
     { tipo: "factura", activo: !!factura, codigo: factura?.codigo },
-  ];
+  ].filter((p) => !sinDocumentos || ["ot", "informe"].includes(p.tipo)); // el resto no les llega del servidor
 
   return (
     <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
@@ -613,7 +627,12 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           {/* Progreso (Encargado Prueba) y Estado (Encargado Intervención) —
               cards independientes del fieldset principal: un técnico solo
               edita la que le corresponde según encargado/encargado2. */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
+          {esPreventiva && (
+            <div className="md:col-span-2">
+              <TarjetaMantenimiento orden={ot} puedeRegistrar={!bloqueada && (puedeEditarEstado || puedeEditarEstadoPrueba)} onCambio={(c) => setOt((prev) => ({ ...prev, ...c }))} />
+            </div>
+          )}
+          {!esPreventiva && <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Progreso — Encargado Prueba</p>
             <select value={ot.encargado || ""} disabled={ot.anulado || bloqueada || !puedeEditarEncargados}
               onChange={(e) => cambiarEncargado("encargado", e.target.value)}
@@ -633,10 +652,10 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
               ))}
             </div>
             {hayHijasSanas && <p className="text-xs text-gray-400">Calculado automáticamente según las sub-órdenes.</p>}
-          </div>
+          </div>}
 
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-2">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado — Encargado Intervención</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{esPreventiva ? "Técnico asignado" : "Estado — Encargado Intervención"}</p>
             <select value={ot.encargado2 || ""} disabled={ot.anulado || bloqueada || !puedeEditarEncargados}
               onChange={(e) => cambiarEncargado("encargado2", e.target.value)}
               className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-500">
@@ -645,7 +664,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                 <option key={u._id} value={u.nombre}>{u.nombre}</option>
               ))}
             </select>
-            <div className="flex gap-2">
+            {!esPreventiva && <div className="flex gap-2">
               {ESTADOS.map(e => (
                 <button key={e} type="button" disabled={hayHijasSanas || bloqueada || !puedeEditarEstado}
                   onClick={() => cambiarEstado(e)}
@@ -653,7 +672,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                   {e}
                 </button>
               ))}
-            </div>
+            </div>}
             {hayHijasSanas && <p className="text-xs text-gray-400">Calculado automáticamente según las sub-órdenes.</p>}
           </div>
         </div>
@@ -892,7 +911,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                   Sub-Órdenes ({subOTs.length})
                 </p>
-                {!ot.anulado && !bloqueada && !esTecnico && (
+                {!ot.anulado && !bloqueada && !esTecnico && !esPreventiva && (
                   <button type="button" onClick={() => setCrearSubOTOpen(true)}
                     className="text-xs text-blue-600 hover:text-blue-800 underline">
                     + Crear Sub-OT
@@ -1002,7 +1021,10 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
             )}
           </section>
 
-          <div className="lg:col-span-3 xl:col-span-1">
+          <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <ProyectoDeDocumento tipo="ot" id={ot._id} version={ot.updatedAt} />
+            <TarjetaEquipos tipo="ot" id={ot._id} version={ot.updatedAt} empresaId={ot.empresa?._id || ot.empresa} planta={ot.planta}
+              editable={!ot.anulado && !esPreventiva && puedeEditarActivos(rolActual)} onGuardado={tomarDatosEquipo} />
             <TarjetaObservaciones endpoint={`/ordenes-trabajo/${ot._id}/notas`} />
           </div>
         </div>
@@ -1076,7 +1098,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                             {inf.fechaHoraGuardado ? formatearFecha(inf.fechaHoraGuardado) : "—"}
                           </td>
                           <td className="py-2 pr-3" onClick={(e) => e.stopPropagation()}>
-                            {puedeAprobarInforme ? (
+                            {puedeAprobarInforme && !inf.enCurso ? (
                               <label className="flex items-center gap-1.5 cursor-pointer select-none">
                                 <input type="checkbox" checked={!!inf.aprobado}
                                   onChange={() => toggleAprobarInforme(inf._id, inf.aprobado)} />
@@ -1086,7 +1108,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                               </label>
                             ) : (
                               <Chip className={inf.aprobado ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-500"}>
-                                {inf.aprobado ? "Aprobado" : "Pendiente"}
+                                {inf.aprobado ? "Aprobado" : inf.enCurso ? "En curso" : "Pendiente"}
                               </Chip>
                             )}
                           </td>
@@ -1269,7 +1291,12 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
         />
       )}
 
-      {editandoInforme && (
+      {/* El que se dejó en curso en Know-How se sigue con su guía al lado. */}
+      {editandoInforme?.enCurso && puedeEditarInformeNoAprobado && (
+        <SeguirInforme id={editandoInforme._id} onClose={() => { setEditandoInforme(null); cargarRelaciones(); }}
+          onListo={() => { setEditandoInforme(null); cargarRelaciones(); }} />
+      )}
+      {editandoInforme && !(editandoInforme.enCurso && puedeEditarInformeNoAprobado) && (
         <FormInformeTecnico
           ordenTrabajo={ot}
           tipo={editandoInforme.tipo}

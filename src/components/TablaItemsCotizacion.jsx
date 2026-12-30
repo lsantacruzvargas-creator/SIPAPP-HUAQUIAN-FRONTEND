@@ -6,10 +6,30 @@ import TablaScroll from "./TablaScroll";
 import { CeldaOCItem, BotonGenerarOC } from "./detalleShared";
 import {
   calcSubtotal, itemVacioServicio, UNIDADES,
-  descripcionInvalida, cantidadInvalida, precioInvalido, itemInvalido,
+  descripcionInvalida, cantidadInvalida, precioInvalido, itemInvalido, equiposDeItem,
 } from "../utils/cotizacionItems";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 w-full transition";
+
+// Qué equipos de la cotización cubre un ítem. Sin marcar ninguno, cubre todos.
+function EquiposItem({ item, equipos, editable, onCambio }) {
+  const propios = equiposDeItem(item, equipos);
+  if (!editable) return <p className="mt-1.5 text-xs text-gray-500">Equipos: {propios.length ? equipos.filter((e) => propios.includes(e._id)).map((e) => e.nombre).join(", ") : "todos"}</p>;
+  const chip = (activo) => `text-xs rounded-full border px-2 py-0.5 ${activo ? "bg-teal-50 border-teal-300 text-teal-800 font-medium" : "border-gray-200 text-gray-500 hover:bg-gray-50"}`;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={`Equipos del ítem ${item.descripcion}`}>
+      <span className="text-xs text-gray-500">Equipos:</span>
+      <button type="button" aria-pressed={!propios.length} onClick={() => onCambio([])} className={chip(!propios.length)}>Todos</button>
+      {equipos.map((e) => {
+        const marcado = propios.includes(e._id);
+        return (
+          <button key={e._id} type="button" aria-pressed={marcado} className={chip(marcado)} title={e.codigo}
+            onClick={() => onCambio(marcado ? propios.filter((id) => id !== e._id) : [...propios, e._id])}>{e.nombre}</button>
+        );
+      })}
+    </div>
+  );
+}
 
 // Tabla de Ítems de una Cotización — usada tanto en el modal de detalle
 // (DetalleCotizacion.jsx) como en el de creación standalone
@@ -22,7 +42,7 @@ export default function TablaItemsCotizacion({
   seleccionables = false, seleccionados = new Set(), onToggleSeleccion, onGenerarOT, generando = false, onVerOT, onQuitarOT, puedeQuitarOT = false,
   seleccionablesOC = false, seleccionadosOC = new Set(), onToggleSeleccionOC, onGenerarOC, onVerOC,
   puedeVerPrecios = true,
-  esFacturado = () => false, ocBloqueada = false, sinAgregar = false,
+  esFacturado = () => false, ocBloqueada = false, sinAgregar = false, equipos = [],
 }) {
   const [catalogoOpen, setCatalogoOpen] = useState(false);
   const [catalogoTarget, setCatalogoTarget] = useState(null); // null = "+ Agregar ítem de plantilla" (fusiona/crea fila); _key = agregar descripción a esa fila puntual
@@ -224,6 +244,9 @@ export default function TablaItemsCotizacion({
                           </button>
                         )}
                       </div>
+                    )}
+                    {equipos.length > 1 && (
+                      <EquiposItem item={item} equipos={equipos} editable={editable} onCambio={(ids) => handleItem(item._key, "activos", ids)} />
                     )}
                   </td>
                   <td className="px-3 py-3">

@@ -12,9 +12,10 @@ const AZUL = "bg-[#002060] text-white";
 const BORDE = "border border-gray-400";
 const CELDA = "w-full min-w-0 bg-transparent px-2 py-1.5 text-sm focus:outline-none focus:bg-amber-50";
 const ETIQUETA = "w-full min-w-0 bg-transparent px-2 py-1.5 text-xs font-semibold text-white focus:outline-none focus:bg-white/15";
+// Las columnas dependen del ancho del informe, no del de la ventana: en Know-How ocupa media pantalla.
 const SPAN = {
-  2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 5: "lg:col-span-5", 6: "lg:col-span-6",
-  7: "lg:col-span-7", 8: "lg:col-span-8", 9: "lg:col-span-9", 10: "lg:col-span-10", 12: "lg:col-span-12",
+  2: "@min-[58rem]:col-span-2", 3: "@min-[58rem]:col-span-3", 4: "@min-[58rem]:col-span-4", 5: "@min-[58rem]:col-span-5", 6: "@min-[58rem]:col-span-6",
+  7: "@min-[58rem]:col-span-7", 8: "@min-[58rem]:col-span-8", 9: "@min-[58rem]:col-span-9", 10: "@min-[58rem]:col-span-10", 12: "@min-[58rem]:col-span-12",
 };
 
 const reemplazar = (lista, i, nuevo) => lista.map((x, j) => (j === i ? nuevo : x));
@@ -225,7 +226,7 @@ function ParteFotos({ parte, onParte, soloLectura }) {
       <div className="grid flex-1" style={{ gridTemplateColumns: `repeat(${parte.slots.length}, minmax(0, 1fr))` }}>
         {parte.slots.map((s, i) => (
           <div key={i} className={`${BORDE} bg-white flex flex-col -ml-px first:ml-0`}>
-            <div className={`relative m-2 aspect-[4/3] ${llenaFila ? "lg:aspect-auto lg:flex-1 lg:min-h-56" : ""}`}>
+            <div className={`relative m-2 aspect-[4/3] ${llenaFila ? "@min-[58rem]:aspect-auto @min-[58rem]:flex-1 @min-[58rem]:min-h-56" : ""}`}>
               <div className="absolute inset-0">
               {esFotoInforme(s.img) ? (
                 <>
@@ -301,7 +302,7 @@ export default function BloquesInforme({ bloques, onChange, soloLectura = false,
   const quitados = bloques.filter((b) => b.oculto && !b.fijo).length;
 
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       {!soloLectura && (
         <p className="text-xs text-gray-500">
           {bloques.length - quitados} bloques en el informe · {quitados} {quitados === 1 ? "quitado" : "quitados"}.
@@ -334,9 +335,9 @@ export default function BloquesInforme({ bloques, onChange, soloLectura = false,
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <div className="grid grid-cols-1 @min-[58rem]:grid-cols-12 gap-3 items-start">
               {b.partes.map((parte, j) => (
-                <div key={j} className={`min-w-0 ${SPAN[parte.span] || "lg:col-span-12"} ${parte.tipo === "fotos" && parte.span < 12 ? "lg:self-stretch" : ""}`}>
+                <div key={j} className={`min-w-0 ${SPAN[parte.span] || "@min-[58rem]:col-span-12"} ${parte.tipo === "fotos" && parte.span < 12 ? "@min-[58rem]:self-stretch" : ""}`}>
                   <Parte parte={parte} soloLectura={soloLectura} itemsRequerimientos={itemsRequerimientos}
                     onParte={(nueva) => setParte(i, j, nueva)} />
                 </div>

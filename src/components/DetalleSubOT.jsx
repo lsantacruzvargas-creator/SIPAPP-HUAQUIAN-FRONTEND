@@ -1,13 +1,18 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
+import { sinComercial } from "../utils/roles";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import ModalSeleccionarTipoInforme from "./ModalSeleccionarTipoInforme";
 import FormInformeTecnico from "./FormInformeTecnico";
+import SeguirInforme from "./knowHow/SeguirInforme";
 import VistaInformeTecnico from "./VistaInformeTecnico";
 import ModalRequerimiento from "./ModalRequerimiento";
 import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaDatosAdjuntos from "./TarjetaDatosAdjuntos";
 import TarjetaObservaciones from "./TarjetaObservaciones";
+import TarjetaEquipos from "./TarjetaEquipos";
+import ProyectoDeDocumento from "./proyectos/ProyectoDeDocumento";
+import { puedeEditarActivos } from "../utils/activos";
 import TablaScroll from "./TablaScroll";
 import { Chip, badgeGeneral, BotonAnular, BotonDesanular, BannerAnulado, bloqueadoPorPago, MensajeError } from "./detalleShared";
 import { fusionarBloqueo } from "../utils/bloqueoPago";
@@ -58,7 +63,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
     equipoSerie:            inicial.equipoSerie             || "",
   });
   const rolActual = getUsuario()?.rol;
-  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora"].includes(rolActual);
+  const puedeEditarCampos = ["admin", "jefatura", "supervisor", "planner", "coordinadora", "proyectos"].includes(rolActual);
   // Anular un documento queda reservado a Admin y Jefatura — Facturación ya
   // no puede. Desanular y cerrar/abrir la cadena a mano son exclusivos de admin.
   const puedeAnular = ["admin", "jefatura"].includes(rolActual);
@@ -79,8 +84,8 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   // Un informe ya aprobado no lo edita nadie — hay que desaprobarlo primero
   // (checkbox de arriba) para poder corregirlo.
   const puedeEditarInformeAprobado = false;
-  // Tabla de Servicios Externos: la ven todos los roles menos técnico.
-  const puedeVerServicios = !esTecnico;
+  // Tabla de Servicios Externos: lleva costos.
+  const puedeVerServicios = !sinComercial(rolActual);
   const bloqueada = bloqueadoPorPago(ot, rolActual);
   // Con la OT o el informe pagados solo Jefatura lo corrige, aunque esté aprobado (backend: PUT /informes-tecnicos/:id).
   const puedeModificarInforme = (inf) => !inf.anulado && ((inf.bloqueadoPorPago ?? ot.bloqueadoPorPago)
@@ -110,6 +115,12 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
   const [tipoElegido, setTipoElegido] = useState(null);
   const [verInforme, setVerInforme] = useState(null);
   const [editandoInforme, setEditandoInforme] = useState(null);
+
+  // Con un solo equipo, la OT toma los datos de su ficha. No pisa lo que se esté escribiendo.
+  const tomarDatosEquipo = (datos) => {
+    setForm((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(datos).filter(([c]) => prev[c] === (ot[c] || ""))) }));
+    setOt((prev) => ({ ...prev, ...datos }));
+  };
 
   const cargarRelaciones = () => {
     fetchAuth(`/informes-tecnicos?ordenTrabajo=${ot._id}`)
@@ -507,7 +518,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                         </p>
                       )}
                     </button>
-                    {puedeAprobarInforme ? (
+                    {puedeAprobarInforme && !inf.enCurso ? (
                       <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none pt-2 border-t border-gray-50">
                         <input type="checkbox" checked={!!inf.aprobado}
                           onChange={() => toggleAprobarInforme(inf._id, inf.aprobado)} />
@@ -517,7 +528,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                       </label>
                     ) : (
                       <p className={`text-xs pt-2 border-t border-gray-50 ${inf.aprobado ? "text-teal-600 font-medium" : "text-gray-400"}`}>
-                        {inf.aprobado ? "Aprobado" : "Pendiente de aprobación"}
+                        {inf.aprobado ? "Aprobado" : inf.enCurso ? "En curso, todavía se está llenando" : "Pendiente de aprobación"}
                       </p>
                     )}
                   </div>
@@ -536,7 +547,10 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
             )}
           </section>
 
-          <div className="lg:col-span-3 xl:col-span-1">
+          <div className="lg:col-span-3 xl:col-span-1 space-y-8">
+            <ProyectoDeDocumento tipo="ot" id={ot._id} version={ot.updatedAt} />
+            <TarjetaEquipos tipo="ot" id={ot._id} version={ot.updatedAt} empresaId={ot.empresa?._id || ot.empresa} planta={ot.planta}
+              editable={!ot.anulado && puedeEditarActivos(rolActual)} onGuardado={tomarDatosEquipo} />
             <TarjetaObservaciones endpoint={`/ordenes-trabajo/${ot._id}/notas`} />
           </div>
         </div>
@@ -651,7 +665,12 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
         />
       )}
 
-      {editandoInforme && (
+      {/* El que se dejó en curso en Know-How se sigue con su guía al lado. */}
+      {editandoInforme?.enCurso && puedeEditarInformeNoAprobado && (
+        <SeguirInforme id={editandoInforme._id} onClose={() => { setEditandoInforme(null); cargarRelaciones(); }}
+          onListo={() => { setEditandoInforme(null); cargarRelaciones(); }} />
+      )}
+      {editandoInforme && !(editandoInforme.enCurso && puedeEditarInformeNoAprobado) && (
         <FormInformeTecnico
           ordenTrabajo={ot}
           tipo={editandoInforme.tipo}

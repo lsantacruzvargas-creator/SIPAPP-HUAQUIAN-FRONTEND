@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Sidebar from "./components/Sidebar";
 import AlertaGlobal from "./components/AlertaGlobal";
+import Avisos from "./components/Avisos";
 import AlertaDiscoLleno from "./components/AlertaDiscoLleno";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext.jsx";
 import Login from "./pages/Login";
@@ -26,7 +27,16 @@ import Inventario from "./pages/Inventario";
 import Requerimientos from "./pages/Requerimientos";
 import TipoCambio from "./pages/TipoCambio";
 import Sistema from "./pages/Sistema";
+import Activos from "./pages/Activos";
+import Mantenimiento from "./pages/Mantenimiento";
+import KnowHow from "./pages/KnowHow";
+import Proyectos from "./pages/Proyectos";
+import Plantillas from "./pages/PlantillasProyecto";
+import DetalleProyecto from "./pages/DetalleProyecto";
+import Portal from "./pages/Portal";
 import NotFound from "./pages/NotFound";
+import { ROLES_KNOW_HOW } from "./utils/knowHow";
+import { ROLES_CREAN, ROLES_PROYECTOS } from "./utils/proyectos";
 
 function AppShell({ children }) {
   const { colapsado } = useSidebar();
@@ -34,6 +44,7 @@ function AppShell({ children }) {
     <>
       <Sidebar />
       <AlertaGlobal />
+      <Avisos />
       <AlertaDiscoLleno />
       <main className={`min-h-screen transition-[margin] duration-200 ${colapsado ? "md:ml-[72px]" : "md:ml-60"}`}>
         {children}
@@ -55,6 +66,8 @@ function HomeRedirect() {
   const usuario = JSON.parse(sessionStorage.getItem("usuario") || "null");
   if (!token || !usuario) return <Navigate to="/login" replace />;
   if (["tecnico", "tecnico_prueba", "tecnico_intervencion", "supervisor", "planner", "asistente", "coordinadora"].includes(usuario.rol)) return <Navigate to="/ordenes-trabajo" replace />;
+  if (usuario.rol === "proyectos") return <Navigate to="/proyectos" replace />;
+  if (usuario.rol === "cliente") return <Navigate to="/portal" replace />;
   if (usuario.rol === "jefatura") return <Navigate to="/aprobaciones" replace />;
   if (usuario.rol === "facturacion") return <Navigate to="/facturas" replace />;
   if (usuario.rol === "almacenero") return <Navigate to="/almacen" replace />;
@@ -81,7 +94,7 @@ export default function App() {
       <Route
         path="/empresas"
         element={
-          <ProtectedRoute roles={["admin", "asistente", "jefatura", "almacenero", "planner", "coordinadora"]}>
+          <ProtectedRoute roles={["admin", "asistente", "jefatura", "almacenero", "planner", "coordinadora", "proyectos"]}>
             <Layout><Empresas /></Layout>
           </ProtectedRoute>
         }
@@ -106,7 +119,7 @@ export default function App() {
       <Route
         path="/ordenes-trabajo"
         element={
-          <ProtectedRoute roles={["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "asistente", "supervisor", "planner", "jefatura", "coordinadora"]}>
+          <ProtectedRoute roles={["admin", "tecnico", "tecnico_prueba", "tecnico_intervencion", "asistente", "supervisor", "planner", "jefatura", "coordinadora", "proyectos"]}>
             <Layout><ListaOrdenesTrabajo /></Layout>
           </ProtectedRoute>
         }
@@ -252,6 +265,62 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path="/activos"
+        element={
+          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "tecnico", "tecnico_prueba", "tecnico_intervencion", "proyectos"]}>
+            <Layout><Activos /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/mantenimiento/:seccion?"
+        element={
+          <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos"]}>
+            <Layout><Mantenimiento /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/know-how/:seccion?"
+        element={
+          <ProtectedRoute roles={ROLES_KNOW_HOW}>
+            <Layout><KnowHow /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos"
+        element={
+          <ProtectedRoute roles={ROLES_PROYECTOS}>
+            <Layout><Proyectos /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos/plantillas"
+        element={
+          <ProtectedRoute roles={ROLES_CREAN}>
+            <Layout><Plantillas /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/proyectos/:id"
+        element={
+          <ProtectedRoute roles={ROLES_PROYECTOS}>
+            <Layout><DetalleProyecto /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="/portal/:seccion?" element={<ProtectedRoute roles={["cliente"]}><Portal /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>

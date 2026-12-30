@@ -58,6 +58,7 @@ export const itemDesdeDb = (item) => ({
   ocGenerada: item.ocGenerada || null,
   partidaOC: item.partidaOC || null,
   descuento: item.descuento,
+  activos: item.activos || [],
   // Formato Gloria (ver GRUPOS_GLORIA abajo) — un ítem del flujo genérico no
   // trae `grupo`, así que estos quedan undefined y no afectan nada.
   grupo: item.grupo,
@@ -228,3 +229,7 @@ export function calcularAlicorp(subtotalItems, gastosAdminPct = 5, utilidadPct =
     total: r2((totalSinIgv + igv)),
   };
 }
+
+// Equipos propios de un ítem que siguen en la cotización. Vacío = el ítem cubre todos.
+export const equiposDeItem = (item, equipos) =>
+  (item.activos || []).filter((id) => !equipos || equipos.some((e) => e._id === id));

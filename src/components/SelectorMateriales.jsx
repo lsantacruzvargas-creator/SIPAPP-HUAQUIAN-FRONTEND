@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
+import { useEscapeSuelto } from "../utils/useEscapeSuelto";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full";
 
@@ -24,6 +25,7 @@ function useDebounce(value, delay = 350) {
 // ~9000 materiales, traer la colección completa al abrir el modal era el
 // cuello de botella — ver GET /materiales?page=&q= en materiales.js).
 export default function SelectorMateriales({ onSelect, onClose }) {
+  const ventana = useEscapeSuelto(onClose);
   const [q, setQ] = useState("");
   const [resultados, setResultados] = useState([]);
   const [cargando, setCargando] = useState(false);
@@ -40,7 +42,8 @@ export default function SelectorMateriales({ onSelect, onClose }) {
   }, [qDebounced]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" ref={ventana} role="dialog" aria-modal="true" aria-label="Buscar material"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[80vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h4 className="font-semibold text-gray-800">Buscar material</h4>

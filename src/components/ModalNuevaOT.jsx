@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
-import { fetchAuth } from "../utils/fetchAuth";
+import { fetchAuth, mensajeError } from "../utils/fetchAuth";
+import { avisar } from "../utils/avisar";
+import { useCambios, useDescartar } from "../utils/useDescartar";
 import SelectorEmpresas from "./SelectorEmpresas";
+import ListaEquipos from "./ListaEquipos";
 
 const INP    = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full";
 const CATEGORIAS_SERVICIO = ["SOPORTE", "DEVOLUCION", "DIAGNOSTICO", "GARANTIA", "MANTENIMIENTO", "REPARACION", "PRESTAMO", "SUMINISTRO", "MANTENIMIENTO EN PLANTA"];
@@ -33,14 +36,18 @@ const FORM_VACIO = {
   observaciones: "",
 };
 
-export default function ModalNuevaOT({ onClose, onCreada }) {
-  const [form, setForm] = useState(FORM_VACIO);
+// `inicial`: al crearla desde un proyecto, { proyecto, codigo, empresa, planta, titulo, equipos }. La empresa queda fija.
+export default function ModalNuevaOT({ onClose, onCreada, inicial }) {
+  const [form, setForm] = useState({ ...FORM_VACIO, ...(inicial && { empresa: inicial.empresa._id, planta: inicial.planta, titulo: inicial.titulo }) });
+  // Valen para la empresa en la que se eligieron: al cambiarla se vuelven a elegir.
+  const [eleccion, setEleccion] = useState({ empresa: inicial?.empresa._id || "", equipos: inicial?.equipos || [] });
+  const equipos = form.empresa && eleccion.empresa === form.empresa ? eleccion.equipos : [];
   const [empresas, setEmpresas] = useState([]);
   const [tecnicos, setTecnicos] = useState([]);
   const [empresasOpen, setEmpresasOpen] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
+  const [busquedaEmpresa, setBusquedaEmpresa] = useState(inicial?.empresa.razonSocial || "");
   const [listaEmpresaAbierta, setListaEmpresaAbierta] = useState(false);
 
   const cargarEmpresas = () =>
@@ -48,7 +55,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
 
   useEffect(() => {
     fetchAuth("/ordenes-trabajo/siguiente-numero-ot").then((r) =>
-      r.ok && r.json().then((d) => setForm((f) => ({ ...f, numeroOT: d.siguiente })))
+      r.ok && r.json().then((d) => setForm((f) => ({ ...f, numeroOT: f.numeroOT || d.siguiente })))
     );
     cargarEmpresas();
     // Encargado Prueba / Encargado Intervención se eligen entre los
@@ -93,6 +100,10 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
     if (form.empresa) setForm((f) => ({ ...f, empresa: "", planta: "", personaContacto: "" }));
   };
 
+  // Sin lo que el formulario llena solo.
+  const cambios = useCambios({ ...form, numeroOT: "", empresa: "", busquedaEmpresa, equipos: equipos.length });
+  const { cerrar, dialogo } = useDescartar(cambios, onClose);
+
   const guardar = async () => {
     if (!form.numeroOT.trim()) return setError("El N° de Orden de Trabajo es obligatorio.");
     if (!form.titulo.trim()) return setError("La descripción es obligatoria.");
@@ -131,23 +142,24 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       fechaSalida: form.fechaSalida || null,
       protocolo: form.protocolo,
       observaciones: form.observaciones,
+      activos: equipos.map((e) => e._id),
+      proyecto: inicial?.proyecto,
     };
     if (!body.empresa) delete body.empresa;
 
-    const res = await fetchAuth("/ordenes-trabajo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (res.ok) {
-      const nueva = await res.json();
-      onCreada?.(nueva);
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setError(data.mensaje || "Error al crear la Orden de Trabajo");
-      setGuardando(false);
+    try {
+      const res = await fetchAuth("/ordenes-trabajo", { method: "POST", body: JSON.stringify(body) });
+      if (res.ok) {
+        const nueva = await res.json();
+        avisar(`Se creó la OT ${nueva.numeroOT || nueva.codigo}.`);
+        if (nueva.avisoProyecto) avisar(`La OT se creó, pero no entró al proyecto. ${nueva.avisoProyecto}`, { error: true });
+        return onCreada?.(nueva);
+      }
+      setError(await mensajeError(res, "No se pudo crear la Orden de Trabajo."));
+    } catch {
+      setError("No hay conexión con el servidor. Lo que escribiste sigue aquí: intenta de nuevo.");
     }
+    setGuardando(false);
   };
 
   return (
@@ -155,8 +167,8 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h3 className="font-semibold text-gray-800">Crear Orden de Trabajo</h3>
-          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700 text-xl leading-none">
+          <h3 className="font-semibold text-gray-800">Crear Orden de Trabajo{inicial && ` para ${inicial.codigo}`}</h3>
+          <button type="button" onClick={cerrar} className="text-gray-400 hover:text-gray-700 text-xl leading-none">
             ✕
           </button>
         </div>
@@ -185,11 +197,12 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
                   <input
                     type="text"
                     value={busquedaEmpresa}
+                    disabled={!!inicial}
                     onChange={cambiarBusquedaEmpresa}
                     onFocus={() => setListaEmpresaAbierta(true)}
                     onBlur={() => setListaEmpresaAbierta(false)}
                     placeholder="Escribe el nombre de la empresa…"
-                    className={INP}
+                    className={`${INP} disabled:bg-gray-50 disabled:text-gray-500`}
                     autoComplete="off"
                   />
                   {listaEmpresaAbierta && empresasFiltradas.length > 0 && (
@@ -204,13 +217,13 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
                     </div>
                   )}
                 </div>
-                <button
+                {!inicial && <button
                   type="button"
                   onClick={() => setEmpresasOpen(true)}
                   className="shrink-0 text-xs border border-gray-300 px-3 rounded-lg hover:bg-gray-50 transition"
                 >
                   Empresas
-                </button>
+                </button>}
               </div>
               {!form.empresa && busquedaEmpresa.trim() && (
                 <p className="text-[11px] text-amber-600 mt-1">Se creará una empresa nueva con este nombre.</p>
@@ -248,6 +261,12 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
           <div>
             <label className="text-xs text-gray-500 block mb-1">Título OT</label>
             <input name="titulo" value={form.titulo} onChange={handleChange} className={INP} placeholder="Título de la OT" />
+          </div>
+
+          <div>
+            <p className="text-xs text-gray-500 mb-1">Equipos</p>
+            <ListaEquipos equipos={equipos} empresaId={form.empresa} planta={form.planta}
+              onCambio={(lista) => setEleccion({ empresa: form.empresa, equipos: lista })} />
           </div>
 
           <div hidden className="border border-gray-100 rounded-xl p-4 bg-gray-50/50">
@@ -353,11 +372,11 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
             <textarea name="observaciones" value={form.observaciones} onChange={handleChange} rows={3} className={`${INP} resize-none`} />
           </div>
 
-          {error && <p className="text-xs text-red-500">{error}</p>}
         </div>
 
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100">
-          <button type="button" onClick={onClose} className="text-sm border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100">
+          {error && <p role="alert" className="text-sm text-red-600 mr-auto">{error}</p>}
+          <button type="button" onClick={cerrar} className="text-sm border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition">
             Cancelar
           </button>
           <button
@@ -371,6 +390,7 @@ export default function ModalNuevaOT({ onClose, onCreada }) {
         </div>
       </div>
 
+      {dialogo}
       {empresasOpen && (
         <SelectorEmpresas
           empresas={empresas}

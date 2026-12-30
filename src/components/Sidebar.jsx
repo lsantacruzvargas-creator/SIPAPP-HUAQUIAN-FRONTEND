@@ -2,11 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getUsuario, logout, fetchAuth } from "../utils/fetchAuth.js";
 import { useSidebar } from "../context/SidebarContext.jsx";
+import { ROLES_KNOW_HOW } from "../utils/knowHow";
+import { puedeVerProyectos } from "../utils/proyectos";
 import PanelNotificaciones from "./PanelNotificaciones";
 
 // "asistente" es el valor de rol real (DB/JWT/permisos) — solo se renombra
 // la etiqueta visible a "Administración", nunca el valor almacenado.
-const ROL_LABEL = { admin: "Admin", tecnico: "Técnico", tecnico_prueba: "Técnico de Prueba", tecnico_intervencion: "Técnico de Intervención", almacenero: "Almacenero", asistente: "Administración", supervisor: "Supervisor", jefatura: "Jefatura", facturacion: "Facturación", planner: "Planner", coordinadora: "Coordinadora" };
+const ROL_LABEL = { admin: "Admin", tecnico: "Técnico", tecnico_prueba: "Técnico de Prueba", tecnico_intervencion: "Técnico de Intervención", almacenero: "Almacenero", asistente: "Administración", supervisor: "Supervisor", jefatura: "Jefatura", facturacion: "Facturación", planner: "Planner", coordinadora: "Coordinadora", proyectos: "Proyectos" };
 
 const TEMAS = [
   { id: "claro",  icon: "☀️", title: "Tema claro" },
@@ -67,6 +69,18 @@ const IconChartBar = (p) => (
 const IconServer = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="6" rx="1.5" strokeWidth={2} /><rect x="3" y="14" width="18" height="6" rx="1.5" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 17h.01" /></svg>
 );
+const IconTree = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" /></svg>
+);
+const IconBook = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5M12 6.5C14 5 17 4.5 21 5v14c-4-.5-7 0-9 1.5M12 6.5v14" /></svg>
+);
+const IconWrench = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-1.7-1.7M14.7 6.3L17 4a6 6 0 00-7.6 7.6L3 18a2.1 2.1 0 003 3l6.4-6.4" /></svg>
+);
+const IconFlag = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 21V4m0 0h11l-2 4 2 4H5" /></svg>
+);
 const IconPanelClose = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 4v16m4-8l-2 2 2 2" /></svg>
 );
@@ -109,6 +123,7 @@ export default function Sidebar() {
   const esPlanner    = usuario?.rol === "planner";
   const esComercial  = ["admin", "asistente"].includes(usuario?.rol);
   const esCoordinadora = usuario?.rol === "coordinadora";
+  const esProyectos  = usuario?.rol === "proyectos";
   const esAsistente  = usuario?.rol === "asistente";
 
   const ir = (path) => { navigate(path); setAbierto(false); };
@@ -152,6 +167,7 @@ export default function Sidebar() {
   // - asistente: acceso "comercial" salvo Dashboard, oculto a pedido del usuario.
   // - planner: solo OTs, Cotizaciones e Inventario.
   // - facturacion: solo Facturas, Fact. Electrónica, Guías y Tipo de Cambio.
+  // - proyectos: Proyectos, OTs, Empresas, Activos y Mantenimiento, sin montos ni documentos comerciales.
   // - jefatura: todo excepto Usuarios.
   // - admin: todo, incluyendo Usuarios.
   // - coordinadora (nuevo rol): Almacén (nivel almacenero), Inventario,
@@ -159,7 +175,7 @@ export default function Sidebar() {
   //   (sin precios/montos) — ver detalle de permisos en cada página/ruta.
   const NAV_ITEMS = [
     { to: "/dashboard", label: "Dashboard", Icon: IconHome, show: esAdmin || esJefatura || esPlanner || esCoordinadora || esAsistente },
-    { to: "/ordenes-trabajo", label: "Orden de Trabajo", Icon: IconClipboard, show: esComercial || esTecnico || esSupervisor || esPlanner || esJefatura || esCoordinadora },
+    { to: "/ordenes-trabajo", label: "Orden de Trabajo", Icon: IconClipboard, show: esComercial || esTecnico || esSupervisor || esPlanner || esJefatura || esCoordinadora || esProyectos },
     { to: "/cotizaciones", label: "Cotizaciones", Icon: IconDocument, show: esComercial || esPlanner || esJefatura || esCoordinadora },
     { to: "/ordenes-compra", label: "Órdenes de Compra", Icon: IconCart, show: esComercial || esFacturacion || esJefatura || esCoordinadora },
     { to: "/facturas", label: "Facturas", Icon: IconReceipt, show: esAdmin || esFacturacion || esJefatura },
@@ -169,7 +185,11 @@ export default function Sidebar() {
     { to: "/facturacion-electronica", label: "Fact. Electrónica", Icon: IconBolt, show: esAdmin || esFacturacion || esJefatura },
     { to: "/facturacion-electronica/guias", label: "Guías", Icon: IconTruck, show: esAdmin || esFacturacion || esAlmacenero || esJefatura || esPlanner || esCoordinadora || esAsistente },
     { to: "/tipo-cambio", label: "Tipo de Cambio", Icon: IconExchange, show: esAdmin || esFacturacion || esAlmacenero || esJefatura },
-    { to: "/empresas", label: "Empresas", Icon: IconBuilding, show: esComercial || esJefatura || esAlmacenero || esPlanner || esCoordinadora },
+    { to: "/empresas", label: "Empresas", Icon: IconBuilding, show: esComercial || esJefatura || esAlmacenero || esPlanner || esCoordinadora || esProyectos },
+    { to: "/proyectos", label: "Proyectos", Icon: IconFlag, show: puedeVerProyectos(usuario?.rol) },
+    { to: "/activos", label: "Activos", Icon: IconTree, show: esComercial || esTecnico || esSupervisor || esPlanner || esJefatura || esCoordinadora || esProyectos },
+    { to: "/mantenimiento", label: "Mantenimiento", Icon: IconWrench, show: esComercial || esSupervisor || esPlanner || esJefatura || esCoordinadora || esProyectos },
+    { to: "/know-how", label: "Know-How", Icon: IconBook, show: ROLES_KNOW_HOW.includes(usuario?.rol) },
     { to: "/catalogo-servicios", label: "Catálogo", Icon: IconTag, show: esAdmin || esJefatura || esCoordinadora },
     { to: "/almacen", label: "Almacén", Icon: IconArchive, show: esAdmin || esAlmacenero || esJefatura || esCoordinadora },
     { to: "/inventario", label: "Inventario", Icon: IconBoxes, show: esAdmin || esAlmacenero || esTecnico || esPlanner || esJefatura || esCoordinadora },
@@ -189,7 +209,7 @@ export default function Sidebar() {
       {/* Header móvil (<md): logo + hamburguesa. El sidebar completo se abre como drawer. */}
       <div className="md:hidden sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm h-14 flex items-center justify-between px-4">
         <div className="flex items-center gap-2.5 cursor-pointer"
-          onClick={() => ir(esTecnico || esPlanner ? "/ordenes-trabajo" : esAlmacenero ? "/almacen" : esJefatura ? "/aprobaciones" : esFacturacion ? "/facturas" : "/dashboard")}>
+          onClick={() => ir(esProyectos ? "/proyectos" : esTecnico || esPlanner ? "/ordenes-trabajo" : esAlmacenero ? "/almacen" : esJefatura ? "/aprobaciones" : esFacturacion ? "/facturas" : "/dashboard")}>
           <img src={`${import.meta.env.BASE_URL}assets/logos/logo_huaquian.jpg`} alt="Huaquian"
             className="w-8 h-8 rounded-lg object-contain shrink-0" />
           <span className="font-bold text-gray-800 text-base tracking-tight">Huaquian</span>
@@ -222,7 +242,7 @@ export default function Sidebar() {
 
         {/* Bloque 1: logo */}
         <div
-          onClick={() => ir(esTecnico || esPlanner ? "/ordenes-trabajo" : esAlmacenero ? "/almacen" : esJefatura ? "/aprobaciones" : esFacturacion ? "/facturas" : "/dashboard")}
+          onClick={() => ir(esProyectos ? "/proyectos" : esTecnico || esPlanner ? "/ordenes-trabajo" : esAlmacenero ? "/almacen" : esJefatura ? "/aprobaciones" : esFacturacion ? "/facturas" : "/dashboard")}
           className={`h-16 shrink-0 flex items-center border-b border-gray-100 cursor-pointer gap-2.5 ${
             colapsado ? "px-4 md:px-0 md:justify-center" : "px-4"
           }`}

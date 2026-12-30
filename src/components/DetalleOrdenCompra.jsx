@@ -4,6 +4,7 @@ import { fetchAuth, getUsuario, mensajeError } from "../utils/fetchAuth";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import { estadoComprobanteClase } from "../utils/catalogosSunat";
 import ModalDetalleGuia from "./ModalDetalleGuia";
+import TarjetaEquipos from "./TarjetaEquipos";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import {
   FlujoNegocio, TarjetaRelacion, Chip, CeldaFacturaPartida,
@@ -579,8 +580,10 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
             <MensajeError mensaje={error} />
           </fieldset>
 
-          {/* Relaciones */}
+          {/* Equipos y relaciones */}
           <section className="space-y-4">
+            <TarjetaEquipos tipo="oc" id={orden._id} version={ordenActual.updatedAt} empresaId={ordenActual.empresa?._id || ordenActual.empresa} planta={ordenActual.planta}
+              editable={!ordenActual.anulado && (puedeEditar || rolActual === "coordinadora")} />
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-5 rounded-full bg-indigo-500" />
               <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Relaciones</h2>

@@ -57,14 +57,15 @@ export default function AlertaGlobal() {
   const visibles = alertas.filter((a) => !descartadas.has(a._id));
   if (visibles.length === 0) return null;
 
+  // Abajo y por debajo de las ventanas (z-50 o más): arriba tapaban "+ Nuevo" y "Crear Cotización".
   return (
-    <div className="fixed top-4 right-4 z-[100] w-full max-w-sm pointer-events-none">
+    <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-40 pointer-events-none">
       {/* Apiladas una sobre otra: la más reciente (llegan ordenadas por fecha desc.) queda encima y
           las de abajo asoman unos píxeles; al cerrarla aparece la siguiente. */}
       {visibles.map((a, i) => (
         <div
           key={a._id}
-          style={{ top: Math.min(i, 3) * 6, zIndex: visibles.length - i }}
+          style={{ bottom: Math.min(i, 3) * 6, zIndex: visibles.length - i }}
           className="absolute right-0 w-full pointer-events-auto bg-white border border-sky-200 border-l-4 border-l-sky-500 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3"
         >
           <div className="flex-1 min-w-0">

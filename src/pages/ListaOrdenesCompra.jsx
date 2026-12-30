@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import DosLineas from "../components/DosLineas";
 import { fetchAuth, uploadAuth, abrirArchivoProtegido, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha, anioLima, mesLima } from "../utils/fecha";
@@ -522,6 +522,7 @@ export default function ListaOrdenesCompra() {
   const [sortBy, setSortBy]         = useState("fecha");
   const [vista, setVista]           = useState("todasLasOC");
   const [detalle, setDetalle]       = useState(null);
+  const [params, setParams]         = useSearchParams();
   const [seleccion, setSeleccion]   = useState(SELECCION_VACIA);
   // Las OC con partidas se muestran desplegadas (los estados viven en cada partida); aquí van las plegadas.
   const [colapsadas, setColapsadas] = useState([]);
@@ -583,9 +584,8 @@ export default function ListaOrdenesCompra() {
       } else {
         setGreMap({});
       }
+      return ocs;
     });
-
-  useEffect(() => { cargar(); }, []);
 
   // Una OC sin partidas (legado) no trae el detalle de su factura en estadoFacturacion: el detalle
   // la recibe aparte, buscada entre las facturas cuyo número ya figura en numerosFactura.
@@ -600,6 +600,15 @@ export default function ListaOrdenesCompra() {
     }) || null;
     setDetalle({ orden: o, extra });
   };
+
+  // ?oc=id abre esa orden: así enlaza aquí el historial de un activo.
+  useEffect(() => {
+    cargar().then((ocs) => {
+      const enlazada = params.get("oc") && ocs.find((o) => o._id === params.get("oc"));
+      if (enlazada) abrirOrden(enlazada);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const puedeFacturarOC = (o) => puedeFacturarRol && !o.anulado && !bloqueadoPorPago(o, rol);
 
@@ -907,7 +916,7 @@ export default function ListaOrdenesCompra() {
           tipo="oc"
           data={detalle.orden}
           extra={detalle.extra}
-          onClose={() => { setDetalle(null); cargar(); }}
+          onClose={() => { setDetalle(null); if (params.has("oc")) setParams({}, { replace: true }); cargar(); }}
           onGuardadaOC={(actualizada) => {
             setOrdenes((prev) => prev.map((o) => o._id === actualizada._id ? actualizada : o));
           }}

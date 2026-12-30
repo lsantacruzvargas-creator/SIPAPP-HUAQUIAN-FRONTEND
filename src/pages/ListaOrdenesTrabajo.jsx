@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import DosLineas from "../components/DosLineas";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
+import { sinComercial } from "../utils/roles";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import DetalleDocumento from "../components/DetalleDocumento";
 import ModalNuevaOT from "../components/ModalNuevaOT";
@@ -12,7 +14,7 @@ import { usePaginacion } from "../utils/usePaginacion";
 import { DotChip, badgeOT, dotOT, badgeInformes, dotInformes, badgeGeneral, dotGeneral, ESTADOS_SERVICIO } from "../components/detalleShared";
 import * as XLSX from "xlsx";
 
-const FILTROS_VACIO = { empresa: "", planta: "", busqueda: "", estadoInformes: "", fechaDesde: "", fechaHasta: "" };
+const FILTROS_VACIO = { empresa: "", planta: "", busqueda: "", estadoInformes: "", origen: "", fechaDesde: "", fechaHasta: "" };
 
 const SORTS = [
   { valor: "fecha",             label: "Más reciente" },
@@ -98,9 +100,12 @@ const dentroDeRangoFecha = (fecha, desde, hasta) => {
   return true;
 };
 
+const sinDocumentos = () => sinComercial(getUsuario()?.rol);
+
 function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortFechaSalida }) {
   const ordenSalida = sortBy === "fechaSalidaDesc" ? "↓" : sortBy === "fechaSalidaAsc" ? "↑" : "↕";
   const pag = usePaginacion(ordenes);
+  const conCotizacion = !sinDocumentos();
   return (
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
@@ -114,7 +119,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
             <thead className="bg-gray-50 text-xs uppercase tracking-wide border-b-2 border-gray-200">
               <tr>
                 <th className={`${TH} text-left`}><DosLineas>N° OT</DosLineas></th>
-                <th className={`${TH} text-left`}><DosLineas>N° Cotización</DosLineas></th>
+                {conCotizacion && <th className={`${TH} text-left`}><DosLineas>N° Cotización</DosLineas></th>}
                 <th className={`${TH} text-center`}><DosLineas>Servicio</DosLineas></th>
                 <th className={`${TH} text-left min-w-[13rem]`}><DosLineas>Empresa</DosLineas></th>
                 <th className={`${TH} text-left`}><DosLineas>Contacto</DosLineas></th>
@@ -143,7 +148,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
             <tbody className="divide-y divide-gray-100">
               {ordenes.length === 0 ? (
                 <tr>
-                  <td colSpan={14}className="px-4 py-8 text-center text-gray-400">{vacioMsg}</td>
+                  <td colSpan={conCotizacion ? 14 : 13} className="px-4 py-8 text-center text-gray-400">{vacioMsg}</td>
                 </tr>
               ) : (
                 pag.visibles.flatMap((o) => [
@@ -154,8 +159,10 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                   >
                     <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       {o.numeroOT || <span className="text-gray-300 font-sans">—</span>}
+                      {o.origen === "preventivo" && <span className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 uppercase">Preventiva</span>}
+                      {!conCotizacion && o.anulado && <span title={o.motivoAnulacion} className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 uppercase">Anulada</span>}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
+                    {conCotizacion && <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         {o.cotizacion?.numeroCotizacion || <span className="text-gray-300 font-sans">—</span>}
                         {o.anulado && (
@@ -164,7 +171,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                           </span>
                         )}
                       </div>
-                    </td>
+                    </td>}
                     <td className="px-4 py-3.5 text-center">
                       <DotChip chip={badgeGeneral(o.estadoGeneral)} dot={dotGeneral(o.estadoGeneral)}>{o.estadoGeneral}</DotChip>
                     </td>
@@ -205,7 +212,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                       <td className="px-4 py-3 font-semibold text-indigo-700 whitespace-nowrap pl-8">
                         ↳ {s.numeroOT}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      {conCotizacion && <td className="px-4 py-3 whitespace-nowrap">
                         {cotizacionReasignada(s, o) ? (
                           <span
                             className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 uppercase tracking-wide"
@@ -216,7 +223,7 @@ function TablaOTs({ titulo, acento, ordenes, onSelect, vacioMsg, sortBy, onSortF
                         ) : (
                           <span className="text-gray-400">{s.cotizacion?.numeroCotizacion || "—"}</span>
                         )}
-                      </td>
+                      </td>}
                       <td className="px-4 py-3 text-center">
                         <DotChip chip={badgeGeneral(s.estadoGeneral)} dot={dotGeneral(s.estadoGeneral)}>{s.estadoGeneral}</DotChip>
                       </td>
@@ -267,6 +274,7 @@ export default function ListaOrdenesTrabajo() {
   const [filtros, setFiltros] = useState(FILTROS_VACIO);
   const [sortBy, setSortBy] = useState("numeroOT");
   const [seleccionada, setSeleccionada] = useState(null);
+  const [params, setParams] = useSearchParams();
   const [crearOTOpen, setCrearOTOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   // Filtro de grupo: qué bloque de tablas se muestra — Prueba, Intervención,
@@ -283,8 +291,8 @@ export default function ListaOrdenesTrabajo() {
   const cargar = () =>
     Promise.all([
       fetchAuth("/ordenes-trabajo").then((r) => r.ok ? r.json() : []),
-      fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
-      fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
+      sinDocumentos() ? [] : fetchAuth("/facturas").then((r) => r.ok ? r.json() : []),
+      sinDocumentos() ? [] : fetchAuth("/ordenes-compra").then((r) => r.ok ? r.json() : []),
     ]).then(([ots, facts, ocs]) => {
       setOrdenes(ots);
       // Una OT está "facturada" si su cadena (mismo numeroDocumento) tiene una
@@ -300,6 +308,11 @@ export default function ListaOrdenesTrabajo() {
     });
 
   useEffect(() => { cargar(); }, []);
+
+  // ?ot=id abre esa orden: así enlazan aquí los planes y el historial de un activo.
+  const enlazada = params.get("ot") && ordenes.find((o) => o._id === params.get("ot"));
+  const abierta = seleccionada || enlazada;
+  const cerrarDetalle = () => { setSeleccionada(null); if (params.has("ot")) setParams({}, { replace: true }); cargar(); };
 
   // Las sub-OTs (ordenPadre != null) no aparecen como filas propias en
   // `ordenes` — se agrupan bajo `subOTs` de su padre y TablaOTs las renderiza
@@ -329,7 +342,7 @@ export default function ListaOrdenesTrabajo() {
   // "tecnico" (estrictamente, no tecnico_prueba/tecnico_intervencion) y
   // "admin" también usan esta misma vista — copia exacta del UI de planner,
   // a pedido del usuario.
-  const esVistaSimplificada = ["planner", "asistente", "jefatura", "coordinadora", "tecnico", "admin"].includes(rolActual);
+  const esVistaSimplificada = ["planner", "asistente", "jefatura", "coordinadora", "tecnico", "admin", "proyectos"].includes(rolActual);
   const esTecnicoPrueba = rolActual === "tecnico_prueba";
   const esTecnicoIntervencion = rolActual === "tecnico_intervencion";
   const esAsignado = (o) => coincideNombre(o.encargado, nombreActual) || coincideNombre(o.encargado2, nombreActual);
@@ -363,6 +376,7 @@ export default function ListaOrdenesTrabajo() {
     return (
       (!filtros.empresa || o.empresa?._id === filtros.empresa) &&
       (!filtros.planta || o.planta === filtros.planta) &&
+      (!filtros.origen || (o.origen || "servicio") === filtros.origen) &&
       (!filtros.estadoInformes || o.estadoInformes === filtros.estadoInformes) &&
       dentroDeRangoFecha(o.fechaRecibida, filtros.fechaDesde, filtros.fechaHasta) &&
       (!q ||
@@ -378,6 +392,8 @@ export default function ListaOrdenesTrabajo() {
   });
 
   filtradas.sort((a, b) => {
+    // Las preventivas tienen su propia serie (PM-0001): van después de las de servicio.
+    if (sortBy === "numeroOT" && (a.origen === "preventivo") !== (b.origen === "preventivo")) return a.origen === "preventivo" ? 1 : -1;
     if (sortBy === "numeroOT") return compararTexto(a.numeroOT, b.numeroOT);
     if (sortBy === "numeroCotizacion") return compararTexto(a.cotizacion?.numeroCotizacion, b.cotizacion?.numeroCotizacion);
     // Descendente: más días esperando primero — sin fechaRecibida (null) va
@@ -496,7 +512,7 @@ export default function ListaOrdenesTrabajo() {
   const filaOT = (o) => ({
     "N° OT":          o.numeroOT || "—",
     "Sub-OTs":        o.subOTs?.map((s) => s.numeroOT).join(", ") || "—",
-    "N° Cotización":  o.cotizacion?.numeroCotizacion || "—",
+    ...(!sinDocumentos() && { "N° Cotización": o.cotizacion?.numeroCotizacion || "—" }),
     "Servicio":       o.estadoGeneral || "—",
     "Empresa":        o.empresa?.razonSocial || "—",
     "Contacto":       o.personaContacto || o.contactoNombre || "—",
@@ -574,7 +590,7 @@ export default function ListaOrdenesTrabajo() {
             name="busqueda"
             value={filtros.busqueda}
             onChange={handleFiltro}
-            placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
+            placeholder={sinDocumentos() ? "Buscar por N° OT, título o empresa…" : "Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"}
             className={`${SELECT} w-full`}
           />
         }
@@ -639,6 +655,12 @@ export default function ListaOrdenesTrabajo() {
           {ESTADOS_INFORMES.map((e) => (
             <option key={e} value={e} className="capitalize">{e}</option>
           ))}
+        </select>
+
+        <select name="origen" value={filtros.origen} onChange={handleFiltro} aria-label="Origen" className={`${SELECT} ${ANCHO_FILTRO}`}>
+          <option value="">Todo origen</option>
+          <option value="servicio">Servicio</option>
+          <option value="preventivo">Preventivo</option>
         </select>
 
         {esVistaSimplificada && (
@@ -858,11 +880,11 @@ export default function ListaOrdenesTrabajo() {
       )}
     </div>
 
-    {seleccionada && (
+    {abierta && (
       <DetalleDocumento
         tipo="ot"
-        data={seleccionada}
-        onClose={() => { setSeleccionada(null); cargar(); }}
+        data={abierta}
+        onClose={cerrarDetalle}
         onGuardadaOT={(actualizada) => {
           setOrdenes((prev) =>
             prev.map((o) => (o._id === actualizada._id ? actualizada : o))
