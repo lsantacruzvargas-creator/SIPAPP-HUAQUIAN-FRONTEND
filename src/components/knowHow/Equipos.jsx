@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import ArbolActivos from "../ArbolActivos";
-import { armarCatalogo, caminoHasta, familiasEnOrden } from "../../utils/knowHow";
+import { armarCatalogo, caminoHasta, cuantos, familiasEnOrden, puedeRepetir } from "../../utils/knowHow";
+import { getUsuario } from "../../utils/fetchAuth";
+import { useCarga } from "../../utils/useCarga";
 import DetalleEquipo from "./DetalleEquipo";
 import DetalleModelo from "./DetalleModelo";
 import ModalEquipo from "./ModalEquipo";
 import EnlazarActivo from "./EnlazarActivo";
+import SeguirInforme from "./SeguirInforme";
 
 export default function Equipos({ catalogo, empresas, ordena, recargar }) {
   // Lo elegido va en la dirección: se puede recargar o volver atrás sin perder el lugar.
@@ -16,6 +19,10 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
   const [nuevo, setNuevo] = useState(null); // { modelo }
   const [porUbicar, setPorUbicar] = useState(null);
   const [version, setVersion] = useState(0); // sube al ubicar el recién registrado, para releer su ficha
+
+  const enCurso = useCarga(puedeRepetir(getUsuario()?.rol) ? "/know-how/repeticiones" : null);
+  const [siguiendo, setSiguiendo] = useState(null); // id del informe en curso que se retoma
+  const releer = () => { enCurso.reintentar(); setVersion((v) => v + 1); recargar(); };
 
   const entero = useMemo(() => armarCatalogo(catalogo), [catalogo]);
   const visible = useMemo(() => armarCatalogo(catalogo, filtros), [catalogo, filtros]);
@@ -44,6 +51,14 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
           <button type="button" onClick={() => setNuevo({ modelo: modelo?._id })} disabled={!catalogo.marcas.length || !catalogo.familias.length} className="btn-primary w-full">+ Registrar equipo</button>
         </div>
         <div className="flex-1 overflow-y-auto p-2">
+          {enCurso.datos?.length > 0 && (
+            <section className="mb-3 p-3 rounded-lg bg-blue-50 border border-blue-100">
+              <h2 className="text-sm font-semibold text-gray-800">Dejaste {cuantos(enCurso.datos.length, "informe", "informes")} en curso</h2>
+              <ul className="mt-1 space-y-1">{enCurso.datos.map((i) => (
+                <li key={i._id}><button type="button" onClick={() => setSiguiendo(i._id)} className="text-sm text-blue-700 hover:underline text-left break-words">Seguir {i.codigo}, OT {i.orden.numero}: {i.orden.titulo}</button></li>
+              ))}</ul>
+            </section>
+          )}
           {vacio && (
             <p className="text-sm text-gray-600 p-3">
               Todavía no hay modelos. {ordena
@@ -65,10 +80,11 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
         {modelo && <DetalleModelo key={modelo._id} modelo={modelo} catalogo={catalogo} ordena={ordena} onVer={ver} onRegistrar={() => setNuevo({ modelo: modelo._id })} />}
         {seleccion && !modelo && (
           <DetalleEquipo key={`${seleccion}-${version}`} id={seleccion} tab={tab || "equipo"} onTab={(t) => setParams({ ver: seleccion, tab: t }, { replace: true })}
-            onVer={ver} catalogo={catalogo} empresas={empresas} ordena={ordena} recargar={recargar} />
+            onVer={ver} catalogo={catalogo} empresas={empresas} ordena={ordena} recargar={() => { recargar(); enCurso.reintentar(); }} onSeguir={setSiguiendo} />
         )}
       </section>
 
+      {siguiendo && <SeguirInforme id={siguiendo} onClose={() => { setSiguiendo(null); releer(); }} onListo={() => { setSiguiendo(null); releer(); }} />}
       {nuevo && (
         <ModalEquipo catalogo={catalogo} empresas={empresas} ordena={ordena} modeloInicial={nuevo.modelo} onClose={() => setNuevo(null)} onVer={(id) => { setNuevo(null); ver(id); }}
           onGuardado={(equipo, ubicar) => { setNuevo(null); recargar(); ver(equipo._id); if (ubicar) setPorUbicar(equipo); }} />

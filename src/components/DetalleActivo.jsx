@@ -61,7 +61,7 @@ function eventosDe(activo, mant) {
     })),
     ...mant.informes.map((i) => ({
       id: i._id, clase: "informes", fecha: hora(i), enlace: `/ordenes-trabajo?ot=${i.ordenTrabajo._id}`, numero: i.codigo,
-      titulo: tipoInformePorValor(i.tipo)?.label || i.tipo, chip: i.anulado ? ANULADA_INFORME : [i.aprobado ? "Aprobado" : "Por aprobar", i.aprobado ? VERDE : AZUL],
+      titulo: tipoInformePorValor(i.tipo)?.label || i.tipo, chip: i.anulado ? ANULADA_INFORME : [i.aprobado ? "Aprobado" : i.enCurso ? "En curso" : "Por aprobar", i.aprobado ? VERDE : AZUL],
       detalle: unir(i.ordenTrabajo.numeroOT && `De la OT ${i.ordenTrabajo.numeroOT}`, enOtros(i)),
     })),
   ];

@@ -143,7 +143,7 @@ export default function CuerpoInforme({ informe }) {
   const campos = informe.campos || {};
   const porBloques = def?.formato === "bloques";
   return (
-    <div className={`${porBloques ? "max-w-6xl" : "max-w-4xl"} mx-auto space-y-5`}>
+    <div className={`${porBloques ? "max-w-6xl" : "max-w-4xl"} mx-auto space-y-5 @container`}>
       {porBloques && (
         <fieldset disabled className="min-w-0">
           <BloquesInforme bloques={informe.bloques || []} soloLectura />
@@ -156,7 +156,7 @@ export default function CuerpoInforme({ informe }) {
         </div>
       ))}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 @md:grid-cols-3 gap-4">
           <Campo label="Hecho por" valor={informe.hechoPor} />
           <Campo label="V.B." valor={informe.vB} />
           <Campo label="Fecha" valor={informe.fecha ? formatearFecha(informe.fecha) : ""} />

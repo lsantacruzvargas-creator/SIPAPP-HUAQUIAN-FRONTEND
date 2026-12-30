@@ -8,6 +8,7 @@ import { indicesLibresOC } from "../utils/cotizacionItems";
 import SelectorEmpresas from "./SelectorEmpresas";
 import ModalSeleccionarTipoInforme from "./ModalSeleccionarTipoInforme";
 import FormInformeTecnico from "./FormInformeTecnico";
+import SeguirInforme from "./knowHow/SeguirInforme";
 import VistaInformeTecnico from "./VistaInformeTecnico";
 import ModalNuevaSubOT from "./ModalNuevaSubOT";
 import ModalRequerimiento from "./ModalRequerimiento";
@@ -1097,7 +1098,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                             {inf.fechaHoraGuardado ? formatearFecha(inf.fechaHoraGuardado) : "—"}
                           </td>
                           <td className="py-2 pr-3" onClick={(e) => e.stopPropagation()}>
-                            {puedeAprobarInforme ? (
+                            {puedeAprobarInforme && !inf.enCurso ? (
                               <label className="flex items-center gap-1.5 cursor-pointer select-none">
                                 <input type="checkbox" checked={!!inf.aprobado}
                                   onChange={() => toggleAprobarInforme(inf._id, inf.aprobado)} />
@@ -1107,7 +1108,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                               </label>
                             ) : (
                               <Chip className={inf.aprobado ? "bg-teal-100 text-teal-700" : "bg-gray-100 text-gray-500"}>
-                                {inf.aprobado ? "Aprobado" : "Pendiente"}
+                                {inf.aprobado ? "Aprobado" : inf.enCurso ? "En curso" : "Pendiente"}
                               </Chip>
                             )}
                           </td>
@@ -1290,7 +1291,12 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
         />
       )}
 
-      {editandoInforme && (
+      {/* El que se dejó en curso en Know-How se sigue con su guía al lado. */}
+      {editandoInforme?.enCurso && puedeEditarInformeNoAprobado && (
+        <SeguirInforme id={editandoInforme._id} onClose={() => { setEditandoInforme(null); cargarRelaciones(); }}
+          onListo={() => { setEditandoInforme(null); cargarRelaciones(); }} />
+      )}
+      {editandoInforme && !(editandoInforme.enCurso && puedeEditarInformeNoAprobado) && (
         <FormInformeTecnico
           ordenTrabajo={ot}
           tipo={editandoInforme.tipo}

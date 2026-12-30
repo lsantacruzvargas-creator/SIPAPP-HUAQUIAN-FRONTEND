@@ -4,6 +4,7 @@ import { sinComercial } from "../utils/roles";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import ModalSeleccionarTipoInforme from "./ModalSeleccionarTipoInforme";
 import FormInformeTecnico from "./FormInformeTecnico";
+import SeguirInforme from "./knowHow/SeguirInforme";
 import VistaInformeTecnico from "./VistaInformeTecnico";
 import ModalRequerimiento from "./ModalRequerimiento";
 import TablaServiciosExternos from "./TablaServiciosExternos";
@@ -517,7 +518,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                         </p>
                       )}
                     </button>
-                    {puedeAprobarInforme ? (
+                    {puedeAprobarInforme && !inf.enCurso ? (
                       <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none pt-2 border-t border-gray-50">
                         <input type="checkbox" checked={!!inf.aprobado}
                           onChange={() => toggleAprobarInforme(inf._id, inf.aprobado)} />
@@ -527,7 +528,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                       </label>
                     ) : (
                       <p className={`text-xs pt-2 border-t border-gray-50 ${inf.aprobado ? "text-teal-600 font-medium" : "text-gray-400"}`}>
-                        {inf.aprobado ? "Aprobado" : "Pendiente de aprobación"}
+                        {inf.aprobado ? "Aprobado" : inf.enCurso ? "En curso, todavía se está llenando" : "Pendiente de aprobación"}
                       </p>
                     )}
                   </div>
@@ -664,7 +665,12 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
         />
       )}
 
-      {editandoInforme && (
+      {/* El que se dejó en curso en Know-How se sigue con su guía al lado. */}
+      {editandoInforme?.enCurso && puedeEditarInformeNoAprobado && (
+        <SeguirInforme id={editandoInforme._id} onClose={() => { setEditandoInforme(null); cargarRelaciones(); }}
+          onListo={() => { setEditandoInforme(null); cargarRelaciones(); }} />
+      )}
+      {editandoInforme && !(editandoInforme.enCurso && puedeEditarInformeNoAprobado) && (
         <FormInformeTecnico
           ordenTrabajo={ot}
           tipo={editandoInforme.tipo}

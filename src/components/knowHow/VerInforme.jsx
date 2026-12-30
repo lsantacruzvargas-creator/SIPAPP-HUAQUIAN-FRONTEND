@@ -9,7 +9,7 @@ import CuerpoInforme from "../CuerpoInforme";
 import ErrorCarga from "../ErrorCarga";
 
 // Un informe anterior, en solo lectura. `item`: su resumen en el historial.
-export default function VerInforme({ item, equipo, onClose }) {
+export default function VerInforme({ item, equipo, onClose, onRepetir }) {
   const { datos: informe, error, reintentar } = useCarga(`/know-how/informes/${item._id}`);
   const volver = useRef(null);
   const ventana = useEscapeSuelto(onClose);
@@ -22,10 +22,13 @@ export default function VerInforme({ item, equipo, onClose }) {
           <h2 className="text-lg font-bold text-gray-800">{tipoInformePorValor(item.tipo)?.label || "Informe técnico"}</h2>
           <p className="text-sm text-gray-600 break-words">
             {item.codigo} · {equipo} · {abreOT(getUsuario()?.rol) ? <Link to={`/ordenes-trabajo?ot=${item.orden._id}`} className="text-blue-600 hover:underline">OT {item.orden.numero}</Link> : `OT ${item.orden.numero}`}
-            {!item.aprobado && " · por aprobar"}
+            {!item.aprobado && (item.enCurso ? " · en curso, todavía se está llenando" : " · por aprobar")}
           </p>
         </div>
-        <button type="button" ref={volver} onClick={onClose} className="btn-secondary shrink-0">Cerrar</button>
+        <div className="flex flex-wrap justify-end gap-2 shrink-0">
+          {onRepetir && !item.enCurso && <button type="button" onClick={() => onRepetir(item)} className="btn-primary">Repetir procedimiento</button>}
+          <button type="button" ref={volver} onClick={onClose} className="btn-secondary">Cerrar</button>
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
         {error && <ErrorCarga mensaje={error} onReintentar={reintentar} />}

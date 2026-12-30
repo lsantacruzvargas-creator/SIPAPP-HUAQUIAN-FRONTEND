@@ -7,6 +7,8 @@ import { ROLES_TECNICO } from "./roles";
 export const ROLES_KNOW_HOW = ["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos", ...ROLES_TECNICO];
 // Catálogo, clasificar, enlazar y unir.
 export const puedeOrdenar = (rol) => ["admin", "jefatura", "coordinadora", "planner", "supervisor"].includes(rol);
+// Los que llenan informes técnicos.
+export const puedeRepetir = (rol) => ["admin", "jefatura", "planner", "coordinadora", ...ROLES_TECNICO].includes(rol);
 // Solo ven en Órdenes de Trabajo las que tienen asignadas: para las demás no se ofrece el enlace.
 export const abreOT = (rol) => !["tecnico_prueba", "tecnico_intervencion"].includes(rol);
 
@@ -74,6 +76,18 @@ export function caminoHasta(arbol, id) {
   }
   return [];
 }
+
+// Si la OT lleva escrita la serie de otro equipo. "S/N" y parecidos no dicen nada.
+export const esOtraSerie = (escrita, serie) => /\d/.test(escrita || "") && clave(escrita) !== clave(serie || "");
+// Lo que un informe nuevo toma de su OT, con los datos del equipo elegido.
+export const ordenConEquipo = (orden, equipo) => {
+  const otra = esOtraSerie(orden.equipoSerie, equipo.serie);
+  const suyo = (campo) => (otra ? "" : orden[campo] || "");
+  return {
+    ...orden, equipoMarca: equipo.marca, equipoModelo: equipo.modelo, equipoSerie: equipo.serie,
+    equipoTag: equipo.tag || suyo("equipoTag"), equipoPotencia: suyo("equipoPotencia"), equipoCodigo: suyo("equipoCodigo"),
+  };
+};
 
 // Si ya se eligió cada dato en que la ficha del activo y el equipo no coinciden (Diferencias.jsx).
 export const resuelto = ({ serie, modelo }, valor) => (!serie || !!valor.serie) && (!modelo || !!valor.aceptaModelo);

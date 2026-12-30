@@ -30,21 +30,24 @@ function Antecedente({ a, ordena, onCambio }) {
 }
 
 // Informes y antecedentes de un equipo, del más reciente al más antiguo. Sin `onCambio` los antecedentes son de solo lectura.
-export default function Historial({ informes, antecedentes, ordena, onVer, onCambio }) {
+// `onRepetir` y `onSeguir` solo llegan a quien puede llenar informes.
+export default function Historial({ informes, antecedentes, ordena, onVer, onRepetir, onSeguir, onCambio }) {
   const filas = [...informes.map((i) => ({ ...i, informe: true })), ...antecedentes].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
   return (
     <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
       {filas.map((f) => (f.informe ? (
-        <li key={f._id}>
-          <button type="button" onClick={() => onVer(f)} className="w-full text-left px-4 py-3 hover:bg-gray-50 space-y-1">
+        <li key={f._id} className="flex flex-wrap items-center hover:bg-gray-50">
+          <button type="button" onClick={() => onVer(f)} className="flex-1 min-w-60 text-left px-4 py-3 space-y-1">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-blue-700">{tipoInformePorValor(f.tipo)?.label || f.tipo}</span>
-              {!f.aprobado && <Chip tono="bg-amber-50 text-amber-700">Por aprobar</Chip>}
+              {!f.aprobado && <Chip tono={f.enCurso ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}>{f.enCurso ? "En curso" : "Por aprobar"}</Chip>}
               {f.compartido > 1 && <Chip>OT con {f.compartido} equipos</Chip>}
             </span>
             <span className="block text-sm text-gray-700 break-words">{f.orden.titulo}</span>
             <span className="block text-xs text-gray-500">{[formatearFecha(f.fecha), f.codigo, `OT ${f.orden.numero}`, f.hechoPor].filter(Boolean).join(" · ")}</span>
           </button>
+          {f.enCurso ? onSeguir && <button type="button" onClick={() => onSeguir(f)} className="btn-secondary mx-4 mb-3 sm:my-3">Seguir llenando</button>
+            : onRepetir && <button type="button" onClick={() => onRepetir(f)} className="btn-secondary mx-4 mb-3 sm:my-3">Repetir procedimiento</button>}
         </li>
       ) : <Antecedente key={f._id} a={f} ordena={ordena} onCambio={onCambio} />))}
     </ul>

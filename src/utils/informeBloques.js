@@ -732,3 +732,22 @@ export const bloquesGuardados = (bloques) =>
     fijo: false,
     partes: b.partes.map((p) => (p.tipo === "pares" ? { ...p, libre: true } : p)),
   }));
+
+
+// Copia de unos bloques sin ningún resultado, foto ni dato del equipo o cliente de donde salieron: solo su
+// estructura, con las etiquetas y filas que se le agregaron. Lo único que trae son los datos de la OT nueva.
+export function bloquesEnBlanco(bloques, tipo, ordenTrabajo) {
+  // De la OT es todo valor que cambia entre un informe con ella y uno sin ella; lo demás viene puesto de antemano.
+  const deLaOT = new Map();
+  const sinOT = bloquesIniciales(tipo, {});
+  bloquesIniciales(tipo, ordenTrabajo).forEach((b, i) => b.partes.forEach((p, j) => p.filas?.forEach((f, k) => {
+    if (p.tipo === "pares" && (f.v !== sinOT[i].partes[j].filas[k].v || (b.id === "generales" && f.l === "FECHA"))) deLaOT.set(`${b.id}/${f.l}`, f.v);
+  })));
+  const vaciar = {
+    pares: (p, b) => ({ filas: p.filas.map((f) => ({ ...f, v: deLaOT.get(`${b.id}/${f.l}`) || "" })) }),
+    tabla: (p) => ({ filas: p.filas.map((fila) => fila.map((c) => (["v", "s"].includes(c.t) ? { ...c, v: "" } : c))) }),
+    fotos: (p) => ({ slots: p.slots.map((s) => ({ ...s, img: "" })) }),
+    texto: () => ({ v: "" }),
+  };
+  return bloquesGuardados(bloques).map((b) => ({ ...b, partes: b.partes.map((p) => ({ ...p, ...vaciar[p.tipo]?.(p, b) })) }));
+}

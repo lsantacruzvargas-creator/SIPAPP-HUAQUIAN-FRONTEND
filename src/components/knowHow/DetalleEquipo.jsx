@@ -4,7 +4,7 @@ import { abrirODescargar } from "../../utils/archivos";
 import { nombreEmpresa } from "../../utils/activos";
 import { avisar } from "../../utils/avisar";
 import { getUsuario } from "../../utils/fetchAuth";
-import { abreOT, cuantos, nombreEquipo } from "../../utils/knowHow";
+import { abreOT, cuantos, nombreEquipo, puedeRepetir } from "../../utils/knowHow";
 import { api } from "../../utils/mantenimiento";
 import { useCarga } from "../../utils/useCarga";
 import ConfirmacionAccion from "../ConfirmacionAccion";
@@ -14,13 +14,15 @@ import EnlazarActivo from "./EnlazarActivo";
 import Historial from "./Historial";
 import ModalAntecedente from "./ModalAntecedente";
 import ModalDatosEquipo from "./ModalDatosEquipo";
+import ModalRepetir from "./ModalRepetir";
 import ModalUnir, { Unidos } from "./ModalUnir";
+import PanelRepetir from "./PanelRepetir";
 import VerInforme from "./VerInforme";
 
 const Dato = ({ label, children }) => <div><dt className="text-xs text-gray-500">{label}</dt><dd className="text-sm text-gray-800 break-words">{children}</dd></div>;
 const enlace = "text-sm text-blue-600 hover:underline";
 
-function MismoModelo({ grupos, onVer, onVerInforme }) {
+function MismoModelo({ grupos, onVer, onVerInforme, onRepetir, onSeguir }) {
   const conAlgo = grupos.filter((g) => g.informes.length || g.antecedentes.length);
   const [abiertos, setAbiertos] = useState(() => new Set(conAlgo.slice(0, 3).map((g) => g._id)));
   const alternar = (id) => setAbiertos((prev) => { const s = new Set(prev); if (!s.delete(id)) s.add(id); return s; });
@@ -37,7 +39,7 @@ function MismoModelo({ grupos, onVer, onVerInforme }) {
             <span className="text-xs text-gray-500">{[nombreEmpresa(g.empresa), cuantos(g.informes.length + g.antecedentes.length, "trabajo", "trabajos")].filter(Boolean).join(" · ")}</span>
             <button type="button" onClick={() => onVer(g._id)} className={enlace}>Ver equipo</button>
           </div>
-          {abiertos.has(g._id) && <Historial informes={g.informes} antecedentes={g.antecedentes} onVer={(i) => onVerInforme(i, g)} />}
+          {abiertos.has(g._id) && <Historial informes={g.informes} antecedentes={g.antecedentes} onVer={(i) => onVerInforme(i, g)} onRepetir={onRepetir} onSeguir={onSeguir} />}
         </section>
       ))}
     </div>
@@ -142,17 +144,28 @@ function Datos({ equipo, catalogo, empresas, ordena, alCambiar, onVer, recargar 
 
 const TABS = { equipo: "Este equipo", mismo: "Mismo modelo", datos: "Datos" };
 
-export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo, empresas, ordena, recargar }) {
+export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo, empresas, ordena, recargar, onSeguir }) {
   const ficha = useCarga(`/know-how/equipos/${id}`);
   const historial = useCarga(`/know-how/equipos/${id}/historial`);
   const [informe, setInforme] = useState(null); // { item, equipo }
   const [agregando, setAgregando] = useState(false);
+  const [guia, setGuia] = useState(null); // el informe que se va a repetir
+  const [llenando, setLlenando] = useState(null); // { orden, equipo, guia }
+  const repite = puedeRepetir(getUsuario()?.rol);
   const tab = TABS[pedida] ? pedida : "equipo";
   const equipo = ficha.datos;
   const h = historial.datos;
   if (ficha.error) return <ErrorCarga mensaje={ficha.error} onReintentar={ficha.reintentar} />;
   if (!equipo) return <p className="text-sm text-gray-500">Cargando…</p>;
   const alCambiar = () => { ficha.reintentar(); historial.reintentar(); recargar(); };
+  const acciones = repite ? { onRepetir: (item) => { setInforme(null); setGuia(item); }, onSeguir: (item) => onSeguir(item._id) } : {};
+  // Al dejar un informe se muestra el equipo en que se trabajó, que puede no ser este.
+  const alDejar = (guardado) => {
+    const { equipo: suyo } = llenando;
+    setLlenando(null);
+    if (guardado && suyo._id !== equipo._id) onVer(suyo._id);
+    else alCambiar();
+  };
   const numeros = h && { equipo: h.informes.length + h.antecedentes.length, mismo: h.mismoModelo.reduce((n, g) => n + g.informes.length + g.antecedentes.length, 0) };
 
   return (
@@ -172,16 +185,18 @@ export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo,
       {tab !== "datos" && !h && !historial.error && <p className="text-sm text-gray-500">Cargando…</p>}
       {tab === "equipo" && h && (
         <div className="space-y-4">
-          {numeros.equipo > 0 && <Historial informes={h.informes} antecedentes={h.antecedentes} ordena={ordena} onCambio={historial.reintentar} onVer={(item) => setInforme({ item, equipo })} />}
+          {numeros.equipo > 0 && <Historial informes={h.informes} antecedentes={h.antecedentes} ordena={ordena} onCambio={historial.reintentar} {...acciones} onVer={(item) => setInforme({ item, equipo })} />}
           {numeros.equipo === 0 && (
             <p className="text-sm text-gray-600">Todavía no hay trabajos de este equipo.{numeros.mismo > 0 && <> Hay {numeros.mismo} en otros del mismo modelo: <button type="button" onClick={() => onTab("mismo")} className="text-blue-600 hover:underline">verlos</button>.</>}</p>
           )}
           <button type="button" onClick={() => setAgregando(true)} className="btn-secondary">+ Agregar antecedente</button>
         </div>
       )}
-      {tab === "mismo" && h && <MismoModelo grupos={h.mismoModelo} onVer={onVer} onVerInforme={(item, g) => setInforme({ item, equipo: g })} />}
+      {tab === "mismo" && h && <MismoModelo grupos={h.mismoModelo} onVer={onVer} onVerInforme={(item, g) => setInforme({ item, equipo: g })} {...acciones} />}
       {tab === "datos" && <Datos equipo={equipo} catalogo={catalogo} empresas={empresas} ordena={ordena} alCambiar={alCambiar} onVer={onVer} recargar={recargar} />}
-      {informe && <VerInforme item={informe.item} equipo={nombreEquipo(informe.equipo)} onClose={() => setInforme(null)} />}
+      {informe && <VerInforme item={informe.item} equipo={nombreEquipo(informe.equipo)} onClose={() => setInforme(null)} onRepetir={acciones.onRepetir} />}
+      {guia && <ModalRepetir guia={guia} equipoInicial={equipo._id} equipos={catalogo.equipos.filter((e) => e.modelo === equipo.modelo._id)} onClose={() => setGuia(null)} onListo={(d) => { setGuia(null); setLlenando(d); }} />}
+      {llenando && <PanelRepetir {...llenando} onClose={alDejar} onListo={(r) => alDejar(!!r)} />}
       {agregando && <ModalAntecedente equipoId={equipo._id} onClose={() => setAgregando(false)} onGuardado={() => { setAgregando(false); historial.reintentar(); }} />}
     </div>
   );
