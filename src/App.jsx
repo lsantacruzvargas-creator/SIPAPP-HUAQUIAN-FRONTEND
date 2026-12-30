@@ -29,11 +29,13 @@ import TipoCambio from "./pages/TipoCambio";
 import Sistema from "./pages/Sistema";
 import Activos from "./pages/Activos";
 import Mantenimiento from "./pages/Mantenimiento";
+import KnowHow from "./pages/KnowHow";
 import Proyectos from "./pages/Proyectos";
 import Plantillas from "./pages/PlantillasProyecto";
 import DetalleProyecto from "./pages/DetalleProyecto";
 import Portal from "./pages/Portal";
 import NotFound from "./pages/NotFound";
+import { ROLES_KNOW_HOW } from "./utils/knowHow";
 import { ROLES_CREAN, ROLES_PROYECTOS } from "./utils/proyectos";
 
 function AppShell({ children }) {
@@ -278,6 +280,15 @@ export default function App() {
         element={
           <ProtectedRoute roles={["admin", "jefatura", "coordinadora", "planner", "supervisor", "asistente", "proyectos"]}>
             <Layout><Mantenimiento /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/know-how/:seccion?"
+        element={
+          <ProtectedRoute roles={ROLES_KNOW_HOW}>
+            <Layout><KnowHow /></Layout>
           </ProtectedRoute>
         }
       />

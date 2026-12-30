@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getUsuario, logout, fetchAuth } from "../utils/fetchAuth.js";
 import { useSidebar } from "../context/SidebarContext.jsx";
+import { ROLES_KNOW_HOW } from "../utils/knowHow";
 import { puedeVerProyectos } from "../utils/proyectos";
 import PanelNotificaciones from "./PanelNotificaciones";
 
@@ -70,6 +71,9 @@ const IconServer = (p) => (
 );
 const IconTree = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" /></svg>
+);
+const IconBook = (p) => (
+  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5M12 6.5C14 5 17 4.5 21 5v14c-4-.5-7 0-9 1.5M12 6.5v14" /></svg>
 );
 const IconWrench = (p) => (
   <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.7 6.3a4 4 0 005 5L21 13l-8 8-1.7-1.7M14.7 6.3L17 4a6 6 0 00-7.6 7.6L3 18a2.1 2.1 0 003 3l6.4-6.4" /></svg>
@@ -185,6 +189,7 @@ export default function Sidebar() {
     { to: "/proyectos", label: "Proyectos", Icon: IconFlag, show: puedeVerProyectos(usuario?.rol) },
     { to: "/activos", label: "Activos", Icon: IconTree, show: esComercial || esTecnico || esSupervisor || esPlanner || esJefatura || esCoordinadora || esProyectos },
     { to: "/mantenimiento", label: "Mantenimiento", Icon: IconWrench, show: esComercial || esSupervisor || esPlanner || esJefatura || esCoordinadora || esProyectos },
+    { to: "/know-how", label: "Know-How", Icon: IconBook, show: ROLES_KNOW_HOW.includes(usuario?.rol) },
     { to: "/catalogo-servicios", label: "Catálogo", Icon: IconTag, show: esAdmin || esJefatura || esCoordinadora },
     { to: "/almacen", label: "Almacén", Icon: IconArchive, show: esAdmin || esAlmacenero || esJefatura || esCoordinadora },
     { to: "/inventario", label: "Inventario", Icon: IconBoxes, show: esAdmin || esAlmacenero || esTecnico || esPlanner || esJefatura || esCoordinadora },

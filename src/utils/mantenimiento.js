@@ -23,7 +23,7 @@ export const cuandoToca = (ciclo, unidad) => {
 const ROLES_COSTOS = ["admin", "jefatura"];
 export const veCostos = (rol) => ROLES_COSTOS.includes(rol);
 
-// Devuelve los datos o lanza un Error con el mensaje del servidor; `estado` es su código HTTP.
+// Devuelve los datos o lanza un Error con el mensaje del servidor; `estado` es su código HTTP y `datos`, lo que respondió.
 export async function api(ruta, method = "GET", body) {
   let res;
   try {
@@ -31,6 +31,9 @@ export async function api(ruta, method = "GET", body) {
   } catch {
     throw new Error("Error de conexión con el servidor.");
   }
-  if (!res.ok) throw Object.assign(new Error(await mensajeError(res, "No se pudo completar.")), { estado: res.status });
+  if (!res.ok) {
+    const datos = await res.clone().json().catch(() => ({}));
+    throw Object.assign(new Error(await mensajeError(res, "No se pudo completar.")), { estado: res.status, datos });
+  }
   return res.json();
 }

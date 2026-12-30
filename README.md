@@ -75,6 +75,7 @@ electron/        # main.cjs (proceso principal Electron), preload
 | `/facturacion-electronica/guias`, `/guias/emitir` | Guías de Remisión Electrónica (GRE, tipo Remitente/Transportista) |
 | `/aprobaciones` | Aprobación de Informes Técnicos |
 | `/proyectos`, `/proyectos/:id`, `/proyectos/plantillas` | Proyectos de automatización por etapas. Lo que se puede hacer lo decide `proyecto.puede`, que envía el servidor. La pestaña "Pruebas e informe" registra las pruebas en taller y en planta punto por punto (se guardan solas, desde el celular) y genera en PDF el acta para firmar y el informe de cierre (`utils/proyectoPdf.js`), sin montos ni notas. En Equipos se prevén los que se instalan, reemplazan o retiran, y "Registrar puesta en marcha" recién cambia el árbol. La pestaña Servicios enlaza cotizaciones y OT; las OC, facturas e informes aparecen solos. El rol `proyectos` ve ahí número y estado, sin montos, y no recibe cotizaciones, OC ni facturas en el resto del sistema (`utils/roles.js`) |
+| `/know-how/:seccion` | Banco de conocimiento: árbol por marca, familia, modelo y equipo (modelo + serie), con lo que se le hizo a cada uno y a otros del mismo modelo. "Por clasificar" pasa al catálogo lo ya registrado en OT y Activos; "Catálogo" ordena marcas, familias y modelos. Esas dos solo las ven quienes ordenan (`utils/knowHow.js`) |
 | `/requerimientos` | Requerimientos de material de una OT (atención: salida/devolución/rechazo) |
 | `/tipo-cambio` | Tipo de cambio PEN/USD compartido |
 | `/reportes` | Reportes agregados |

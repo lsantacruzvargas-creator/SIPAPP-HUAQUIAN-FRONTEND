@@ -11,10 +11,11 @@ function Campo({ label, children, ancho = "" }) {
   return <label className={`block ${ancho}`}><span className="text-xs text-gray-500 block mb-1">{label}</span>{children}</label>;
 }
 
+// `inicial`: lo que ya se sabe del equipo nuevo.
 // Alta (con `tipo` y `lugar`) o edición (con `activo`) de la ficha de un nodo.
-export default function ModalActivo({ activo, tipo, lugar, empresaId, onClose, onGuardado }) {
+export default function ModalActivo({ activo, tipo, lugar, empresaId, inicial, onClose, onGuardado }) {
   const [form, setForm] = useState(() => ({
-    ...Object.fromEntries(CAMPOS.map((c) => [c, activo?.[c] || ""])),
+    ...Object.fromEntries(CAMPOS.map((c) => [c, activo?.[c] || inicial?.[c] || ""])),
     fechaFabricacion: activo?.fechaFabricacion ? aInputFecha(activo.fechaFabricacion) : "",
     fechaInstalacion: activo?.fechaInstalacion ? aInputFecha(activo.fechaInstalacion) : "",
   }));

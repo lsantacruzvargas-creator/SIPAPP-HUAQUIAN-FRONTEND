@@ -10,7 +10,8 @@ import ModalActivo from "./ModalActivo";
 
 // Elige uno o varios equipos del árbol de una empresa; el que falta se crea aquí mismo.
 // Devuelve los nodos marcados. `planta`: nombre de la planta del documento, para abrirla de entrada.
-export default function SelectorActivos({ empresa, planta, elegidos = [], onClose, onListo }) {
+// `uno`: solo se marca un equipo. `inicial`: datos ya conocidos del que se cree aquí.
+export default function SelectorActivos({ empresa, planta, elegidos = [], uno = false, inicial, onClose, onListo }) {
   const [activos, setActivos] = useState(null);
   const [marcados, setMarcados] = useState(() => new Set(elegidos));
   const [busqueda, setBusqueda] = useState("");
@@ -28,7 +29,7 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   const arbol = useMemo(() => filtrarArbol(armarArbol(plantas, activos || []), busqueda), [plantas, activos, busqueda]);
   const plantaDoc = plantas.find((p) => p.nombre === planta)?._id || (plantas.length === 1 ? plantas[0]._id : null);
   const alternar = (n) => setMarcados((prev) => {
-    const s = new Set(prev);
+    const s = new Set(uno && !prev.has(n._id) ? [] : prev);
     if (!s.delete(n._id)) s.add(n._id);
     return s;
   });
@@ -39,7 +40,7 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
   const creado = (activo) => {
     const lista = [...activos, activo];
     setActivos(lista);
-    setMarcados((prev) => new Set([...prev, activo._id]));
+    setMarcados((prev) => new Set(uno ? (activo.tipo === "nave" ? prev : [activo._id]) : [...prev, activo._id]));
     setRuta(caminoDe(activo, lista, plantas).map((n) => n._id));
     setBusqueda("");
     setClaseNueva("");
@@ -52,7 +53,7 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col h-[80vh]">
         <div className="px-6 py-4 border-b border-gray-100 space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-semibold text-gray-800">{creando ? "¿Dónde va el equipo nuevo?" : `Elegir equipos de ${nombreEmpresa(empresa)}`}</h3>
+            <h3 className="font-semibold text-gray-800">{creando ? "¿Dónde va el equipo nuevo?" : `Elegir ${uno ? "el equipo" : "equipos"} de ${nombreEmpresa(empresa)}`}</h3>
             {!creando && activos && plantas.length > 0 && puedeEditarActivos(getUsuario()?.rol) && (
               <button type="button" onClick={() => setCreando(true)} className="text-sm text-blue-600 hover:underline shrink-0">+ Crear equipo</button>
             )}
@@ -70,7 +71,7 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
               deshabilitado={(n) => !n.activo || !HIJOS_PERMITIDOS[n.tipo].length} />
           ) : (
             <ArbolActivos key={ruta.join()} arbol={arbol} marcados={marcados} onElegir={alternar} desplegarTodo={!!busqueda.trim()} ruta={ruta.length ? ruta : [plantaDoc]}
-              deshabilitado={(n) => n.tipo === "planta" || (!n.activo && !marcados.has(n._id))} />
+              deshabilitado={(n) => n.tipo === "planta" || (uno && n.tipo === "nave") || (!n.activo && !marcados.has(n._id))} />
           ))}
         </div>
         {creando ? (
@@ -84,13 +85,13 @@ export default function SelectorActivos({ empresa, planta, elegidos = [], onClos
           <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3">
             <span className="text-sm text-gray-600 mr-auto">{marcados.size === 1 ? "1 elegido" : `${marcados.size} elegidos`}</span>
             <button type="button" onClick={cerrar} className="btn-secondary">Cancelar</button>
-            <button type="button" disabled={!activos} onClick={listo} className="btn-primary">Listo</button>
+            <button type="button" disabled={!activos || (uno && !marcados.size)} onClick={listo} className="btn-primary">Listo</button>
           </div>
         )}
       </div>
       {dialogo}
       {claseNueva && createPortal(
-        <ModalActivo tipo={claseNueva} lugar={lugar} empresaId={empresa._id} onClose={() => setClaseNueva("")} onGuardado={creado} />, document.body
+        <ModalActivo tipo={claseNueva} lugar={lugar} empresaId={empresa._id} inicial={claseNueva === "nave" ? undefined : inicial} onClose={() => setClaseNueva("")} onGuardado={creado} />, document.body
       )}
     </div>
   );

@@ -2,6 +2,9 @@ import { useState } from "react";
 import { TIPOS } from "../utils/activos";
 
 const TRAZO = {
+  marca: "M4 5h16v14H4zM8 15V9l4 4 4-4v6",
+  familia: "M3 6h6l2 2h10v11H3z",
+  modelo: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
   planta: "M3 21V10l6 4v-4l6 4V4h6v17z",
   nave: "M3 21V9l9-6 9 6v12M8 21v-7h8v7",
   maquina: "M4 7h16v11H4zM8 7V4h8v3M8 12h3M15 12h1",
@@ -18,7 +21,7 @@ export function IconoActivo({ tipo, className = "w-4 h-4" }) {
   );
 }
 
-function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, desplegarTodo, ruta }) {
+function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, desplegarTodo, ruta, soloAbre }) {
   const [abiertoManual, setAbiertoManual] = useState(null);
   // Al buscar se despliega todo; si no, planta, nave y el camino hasta el elegido. El resto, a pedido.
   const abierto = desplegarTodo || (abiertoManual ?? (nivel < 2 || ruta.includes(nodo._id)));
@@ -36,14 +39,14 @@ function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, despl
             </svg>
           </button>
         ) : <span className="w-7 shrink-0" />}
-        <button type="button" onClick={() => onElegir(nodo)} disabled={bloqueado}
+        <button type="button" onClick={() => (soloAbre?.(nodo) ? setAbiertoManual(!abierto) : onElegir(nodo))} disabled={bloqueado}
           {...(marcados ? { role: "checkbox", "aria-checked": elegido } : { "aria-current": elegido || undefined })}
           className={`flex-1 min-w-0 min-h-9 py-1 pr-2 flex items-center gap-2 text-left text-sm disabled:opacity-40 ${
             elegido ? "text-blue-700 font-semibold" : "text-gray-700"
           }`}>
           {marcados && !bloqueado && <input type="checkbox" checked={elegido} readOnly tabIndex={-1} aria-hidden="true" className="pointer-events-none shrink-0" />}
           <IconoActivo tipo={nodo.tipo} />
-          <span className={`min-w-0 ${nodo.activo ? "" : "line-through text-gray-400"}`}>{nodo.nombre}</span>
+          <span className={`min-w-0 ${nodo.activo ? "" : "line-through text-gray-400"}`}>{nodo.nombre}{nodo.detalle && <span className="block text-xs font-normal text-gray-500">{nodo.detalle}</span>}</span>
           {nodo.codigo && <span className={`ml-auto pl-2 text-[11px] font-mono shrink-0 ${elegido ? "text-blue-500" : "text-gray-400"}`}>{nodo.codigo}</span>}
         </button>
       </div>
@@ -51,7 +54,7 @@ function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, despl
         <ul>
           {nodo.hijos.map((h) => (
             <Nodo key={h._id} nodo={h} nivel={nivel + 1} seleccion={seleccion} marcados={marcados} onElegir={onElegir}
-              deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} />
+              deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} soloAbre={soloAbre} />
           ))}
         </ul>
       )}
@@ -59,13 +62,14 @@ function Nodo({ nodo, nivel, seleccion, marcados, onElegir, deshabilitado, despl
   );
 }
 
+// `soloAbre(nodo)`: tocarlo abre o cierra su rama en vez de elegirlo.
 // Con `marcados` (Set de ids) se eligen varios; sin él, uno (`seleccion`).
-export default function ArbolActivos({ arbol, seleccion, marcados, onElegir, deshabilitado, desplegarTodo = false, ruta = [] }) {
+export default function ArbolActivos({ arbol, seleccion, marcados, onElegir, deshabilitado, desplegarTodo = false, ruta = [], soloAbre }) {
   return (
     <ul>
       {arbol.map((n) => (
         <Nodo key={n._id} nodo={n} nivel={0} seleccion={seleccion} marcados={marcados} onElegir={onElegir}
-          deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} />
+          deshabilitado={deshabilitado} desplegarTodo={desplegarTodo} ruta={ruta} soloAbre={soloAbre} />
       ))}
     </ul>
   );
