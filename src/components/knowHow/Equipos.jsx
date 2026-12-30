@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import ArbolActivos from "../ArbolActivos";
-import { armarCatalogo, caminoHasta, cuantos, familiasEnOrden, puedeRepetir } from "../../utils/knowHow";
+import { armarCatalogo, caminoHasta, apruebaProcedimientos, cuantos, familiasEnOrden, puedeRepetir } from "../../utils/knowHow";
 import { getUsuario } from "../../utils/fetchAuth";
 import { useCarga } from "../../utils/useCarga";
 import DetalleEquipo from "./DetalleEquipo";
@@ -9,6 +9,7 @@ import DetalleModelo from "./DetalleModelo";
 import ModalEquipo from "./ModalEquipo";
 import EnlazarActivo from "./EnlazarActivo";
 import SeguirInforme from "./SeguirInforme";
+import VerProcedimiento from "./VerProcedimiento";
 
 export default function Equipos({ catalogo, empresas, ordena, recargar }) {
   // Lo elegido va en la dirección: se puede recargar o volver atrás sin perder el lugar.
@@ -21,6 +22,8 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
   const [version, setVersion] = useState(0); // sube al ubicar el recién registrado, para releer su ficha
 
   const enCurso = useCarga(puedeRepetir(getUsuario()?.rol) ? "/know-how/repeticiones" : null);
+  const porAprobar = useCarga(apruebaProcedimientos(getUsuario()?.rol) ? "/know-how/procedimientos/por-aprobar" : null);
+  const [revisando, setRevisando] = useState(null); // id del procedimiento que se revisa
   const [siguiendo, setSiguiendo] = useState(null); // id del informe en curso que se retoma
   const releer = () => { enCurso.reintentar(); setVersion((v) => v + 1); recargar(); };
 
@@ -59,6 +62,14 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
               ))}</ul>
             </section>
           )}
+          {porAprobar.datos?.length > 0 && (
+            <section className="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-100">
+              <h2 className="text-sm font-semibold text-gray-800">{cuantos(porAprobar.datos.length, "procedimiento", "procedimientos")} por aprobar</h2>
+              <ul className="mt-1 space-y-1">{porAprobar.datos.map((p) => (
+                <li key={p._id}><button type="button" onClick={() => setRevisando(p._id)} className="text-sm text-blue-700 hover:underline text-left break-words">{p.nombre}, {p.modelo?.nombre || p.familia?.nombre}</button></li>
+              ))}</ul>
+            </section>
+          )}
           {vacio && (
             <p className="text-sm text-gray-600 p-3">
               Todavía no hay modelos. {ordena
@@ -77,13 +88,14 @@ export default function Equipos({ catalogo, empresas, ordena, recargar }) {
       <section className={`flex-1 min-w-0 overflow-y-auto p-4 md:p-6 ${seleccion ? "" : "hidden md:block"}`}>
         <button type="button" onClick={() => ver("")} className="md:hidden text-sm text-blue-600 mb-3">← Volver al árbol</button>
         {!seleccion && <p className="text-sm text-gray-500 text-center mt-24">Elige un equipo para ver qué se le hizo, o un modelo para ver todos los que hay.</p>}
-        {modelo && <DetalleModelo key={modelo._id} modelo={modelo} catalogo={catalogo} ordena={ordena} onVer={ver} onRegistrar={() => setNuevo({ modelo: modelo._id })} />}
+        {modelo && <DetalleModelo key={`${modelo._id}-${version}`} alCambiar={porAprobar.reintentar} modelo={modelo} catalogo={catalogo} ordena={ordena} onVer={ver} onRegistrar={() => setNuevo({ modelo: modelo._id })} />}
         {seleccion && !modelo && (
           <DetalleEquipo key={`${seleccion}-${version}`} id={seleccion} tab={tab || "equipo"} onTab={(t) => setParams({ ver: seleccion, tab: t }, { replace: true })}
-            onVer={ver} catalogo={catalogo} empresas={empresas} ordena={ordena} recargar={() => { recargar(); enCurso.reintentar(); }} onSeguir={setSiguiendo} />
+            onVer={ver} catalogo={catalogo} empresas={empresas} ordena={ordena} recargar={() => { recargar(); enCurso.reintentar(); porAprobar.reintentar(); }} onSeguir={setSiguiendo} />
         )}
       </section>
 
+      {revisando && <VerProcedimiento id={revisando} catalogo={catalogo} onClose={() => setRevisando(null)} onCambio={() => { porAprobar.reintentar(); setVersion((v) => v + 1); }} />}
       {siguiendo && <SeguirInforme id={siguiendo} onClose={() => { setSiguiendo(null); releer(); }} onListo={() => { setSiguiendo(null); releer(); }} />}
       {nuevo && (
         <ModalEquipo catalogo={catalogo} empresas={empresas} ordena={ordena} modeloInicial={nuevo.modelo} onClose={() => setNuevo(null)} onVer={(id) => { setNuevo(null); ver(id); }}

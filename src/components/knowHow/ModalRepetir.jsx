@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { nombreEmpresa, sinTildes } from "../../utils/activos";
 import { getUsuario } from "../../utils/fetchAuth";
-import { esOtraSerie, nombreEquipo } from "../../utils/knowHow";
+import { comoGuia, esOtraSerie, nombreEquipo } from "../../utils/knowHow";
 import { api } from "../../utils/mantenimiento";
 import { ROLES_TECNICO } from "../../utils/roles";
 import { useCarga } from "../../utils/useCarga";
@@ -47,8 +47,8 @@ function ElegirOT({ equipo, ordenes, elegida, onElegir }) {
   );
 }
 
-// En qué equipo y en qué OT se va a repetir. `onListo` recibe todo cargado para empezar a llenar.
-export default function ModalRepetir({ guia, equipoInicial, equipos, onClose, onListo }) {
+// Se repite un informe (`guia`) o un procedimiento (`plantilla`). En qué equipo y en qué OT se va a repetir. `onListo` recibe todo cargado para empezar a llenar.
+export default function ModalRepetir({ guia, plantilla, equipoInicial, equipos, onClose, onListo }) {
   const [equipoId, setEquipoId] = useState(equipoInicial);
   const [orden, setOrden] = useState(null);
   const { datos, error, reintentar } = useCarga(`/know-how/repeticiones/ordenes?equipo=${equipoId}`);
@@ -57,11 +57,11 @@ export default function ModalRepetir({ guia, equipoInicial, equipos, onClose, on
   const elegida = orden || (seguras.length === 1 ? seguras[0] : null);
   const empezar = async () => {
     if (!elegida) throw new Error("Elige la OT donde se guardará el informe.");
-    const [completa, informe] = await Promise.all([api(`/know-how/repeticiones/ordenes/${elegida._id}?equipo=${equipoId}`), api(`/know-how/informes/${guia._id}`)]);
-    onListo({ orden: completa, equipo: datos.equipo, guia: informe });
+    const [completa, fuente] = await Promise.all([api(`/know-how/repeticiones/ordenes/${elegida._id}?equipo=${equipoId}`), api(guia ? `/know-how/informes/${guia._id}` : `/know-how/procedimientos/${plantilla._id}`)]);
+    onListo({ orden: completa, equipo: datos.equipo, ...(guia ? { guia: fuente } : { plantilla: comoGuia(fuente) }) });
   };
   return (
-    <Modal titulo="Repetir procedimiento" detalle={`Se abrirá un informe en blanco con el ${guia.codigo} al lado como guía.`} textoGuardar="Empezar" onClose={onClose} onGuardar={empezar}>
+    <Modal titulo="Repetir procedimiento" detalle={`Se abrirá un informe en blanco con ${guia ? `el ${guia.codigo}` : `los pasos de "${plantilla.nombre}"`} al lado como guía.`} textoGuardar="Empezar" onClose={onClose} onGuardar={empezar}>
       <Campo label="Equipo en el que vas a trabajar">
         <select value={equipoId} onChange={(e) => { setEquipoId(e.target.value); setOrden(null); }} className="input-field">
           {equipos.map((e) => <option key={e._id} value={e._id}>{[nombreEquipo(e), nombreEmpresa(e.empresa)].filter(Boolean).join(", ")}</option>)}

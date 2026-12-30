@@ -3,8 +3,9 @@ import { cuantos, familiasEnOrden, nombreEquipo } from "../../utils/knowHow";
 import { useCarga } from "../../utils/useCarga";
 import ErrorCarga from "../ErrorCarga";
 import ArchivosKnowHow from "./ArchivosKnowHow";
+import Procedimientos from "./Procedimientos";
 
-export default function DetalleModelo({ modelo, catalogo, ordena, onVer, onRegistrar }) {
+export default function DetalleModelo({ modelo, catalogo, ordena, onVer, onRegistrar, alCambiar }) {
   const { datos, error, reintentar } = useCarga(`/know-how/modelos/${modelo._id}`);
   const equipos = catalogo.equipos.filter((e) => e.modelo === modelo._id);
   const ruta = [catalogo.marcas.find((m) => m._id === modelo.marca)?.nombre, familiasEnOrden(catalogo.familias).find((f) => f._id === modelo.familia)?.ruta];
@@ -30,6 +31,10 @@ export default function DetalleModelo({ modelo, catalogo, ordena, onVer, onRegis
             </li>
           ))}
         </ul>
+      </section>
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-gray-800">Procedimientos</h3>
+        <Procedimientos modelo={modelo} catalogo={catalogo} alCambiar={alCambiar} />
       </section>
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-gray-800">Manuales del modelo</h3>

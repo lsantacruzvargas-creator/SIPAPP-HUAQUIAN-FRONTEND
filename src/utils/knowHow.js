@@ -9,6 +9,7 @@ export const ROLES_KNOW_HOW = ["admin", "jefatura", "coordinadora", "planner", "
 export const puedeOrdenar = (rol) => ["admin", "jefatura", "coordinadora", "planner", "supervisor"].includes(rol);
 // Los que llenan informes técnicos.
 export const puedeRepetir = (rol) => ["admin", "jefatura", "planner", "coordinadora", ...ROLES_TECNICO].includes(rol);
+export const apruebaProcedimientos = (rol) => ["admin", "jefatura", "planner", "coordinadora"].includes(rol);
 // Solo ven en Órdenes de Trabajo las que tienen asignadas: para las demás no se ofrece el enlace.
 export const abreOT = (rol) => !["tecnico_prueba", "tecnico_intervencion"].includes(rol);
 
@@ -88,6 +89,11 @@ export const ordenConEquipo = (orden, equipo) => {
     equipoTag: equipo.tag || suyo("equipoTag"), equipoPotencia: suyo("equipoPotencia"), equipoCodigo: suyo("equipoCodigo"),
   };
 };
+
+// Un procedimiento con sus pasos sin marcar, como los guarda el informe que se hace con él.
+export const comoGuia = ({ _id, nombre, version, recursos, tipoInforme, bloques, pasos }) => ({
+  _id, nombre, version, recursos, tipoInforme, bloques, pasos: pasos.map((p) => ({ ...p, clave: p._id, estado: "", motivo: "" })),
+});
 
 // Si ya se eligió cada dato en que la ficha del activo y el equipo no coinciden (Diferencias.jsx).
 export const resuelto = ({ serie, modelo }, valor) => (!serie || !!valor.serie) && (!modelo || !!valor.aceptaModelo);

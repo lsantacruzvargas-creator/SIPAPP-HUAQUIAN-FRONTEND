@@ -16,7 +16,9 @@ import ModalAntecedente from "./ModalAntecedente";
 import ModalDatosEquipo from "./ModalDatosEquipo";
 import ModalRepetir from "./ModalRepetir";
 import ModalUnir, { Unidos } from "./ModalUnir";
+import ModalProcedimiento from "./ModalProcedimiento";
 import PanelRepetir from "./PanelRepetir";
+import Procedimientos from "./Procedimientos";
 import VerInforme from "./VerInforme";
 
 const Dato = ({ label, children }) => <div><dt className="text-xs text-gray-500">{label}</dt><dd className="text-sm text-gray-800 break-words">{children}</dd></div>;
@@ -142,23 +144,25 @@ function Datos({ equipo, catalogo, empresas, ordena, alCambiar, onVer, recargar 
   );
 }
 
-const TABS = { equipo: "Este equipo", mismo: "Mismo modelo", datos: "Datos" };
+const TABS = { equipo: "Este equipo", mismo: "Mismo modelo", procedimientos: "Procedimientos", datos: "Datos" };
 
 export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo, empresas, ordena, recargar, onSeguir }) {
   const ficha = useCarga(`/know-how/equipos/${id}`);
   const historial = useCarga(`/know-how/equipos/${id}/historial`);
   const [informe, setInforme] = useState(null); // { item, equipo }
   const [agregando, setAgregando] = useState(false);
-  const [guia, setGuia] = useState(null); // el informe que se va a repetir
+  const [repitiendo, setRepitiendo] = useState(null); // { guia } o { plantilla }
+  const [proponiendo, setProponiendo] = useState(null); // el informe del que sale la plantilla
   const [llenando, setLlenando] = useState(null); // { orden, equipo, guia }
   const repite = puedeRepetir(getUsuario()?.rol);
   const tab = TABS[pedida] ? pedida : "equipo";
+  const conHistorial = ["equipo", "mismo"].includes(tab);
   const equipo = ficha.datos;
   const h = historial.datos;
   if (ficha.error) return <ErrorCarga mensaje={ficha.error} onReintentar={ficha.reintentar} />;
   if (!equipo) return <p className="text-sm text-gray-500">Cargando…</p>;
   const alCambiar = () => { ficha.reintentar(); historial.reintentar(); recargar(); };
-  const acciones = repite ? { onRepetir: (item) => { setInforme(null); setGuia(item); }, onSeguir: (item) => onSeguir(item._id) } : {};
+  const acciones = repite ? { onRepetir: (item) => { setInforme(null); setRepitiendo({ guia: item }); }, onSeguir: (item) => onSeguir(item._id) } : {};
   // Al dejar un informe se muestra el equipo en que se trabajó, que puede no ser este.
   const alDejar = (guardado) => {
     const { equipo: suyo } = llenando;
@@ -181,8 +185,8 @@ export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo,
             className={`pb-2.5 text-sm font-medium border-b-2 whitespace-nowrap ${tab === k ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>{n}{numeros?.[k] !== undefined && ` (${numeros[k]})`}</button>
         ))}
       </div>
-      {tab !== "datos" && historial.error && <ErrorCarga mensaje={historial.error} onReintentar={historial.reintentar} />}
-      {tab !== "datos" && !h && !historial.error && <p className="text-sm text-gray-500">Cargando…</p>}
+      {conHistorial && historial.error && <ErrorCarga mensaje={historial.error} onReintentar={historial.reintentar} />}
+      {conHistorial && !h && !historial.error && <p className="text-sm text-gray-500">Cargando…</p>}
       {tab === "equipo" && h && (
         <div className="space-y-4">
           {numeros.equipo > 0 && <Historial informes={h.informes} antecedentes={h.antecedentes} ordena={ordena} onCambio={historial.reintentar} {...acciones} onVer={(item) => setInforme({ item, equipo })} />}
@@ -193,9 +197,11 @@ export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo,
         </div>
       )}
       {tab === "mismo" && h && <MismoModelo grupos={h.mismoModelo} onVer={onVer} onVerInforme={(item, g) => setInforme({ item, equipo: g })} {...acciones} />}
+      {tab === "procedimientos" && <Procedimientos modelo={equipo.modelo} catalogo={catalogo} onRepetir={repite ? (p) => setRepitiendo({ plantilla: p }) : undefined} alCambiar={recargar} />}
       {tab === "datos" && <Datos equipo={equipo} catalogo={catalogo} empresas={empresas} ordena={ordena} alCambiar={alCambiar} onVer={onVer} recargar={recargar} />}
-      {informe && <VerInforme item={informe.item} equipo={nombreEquipo(informe.equipo)} onClose={() => setInforme(null)} onRepetir={acciones.onRepetir} />}
-      {guia && <ModalRepetir guia={guia} equipoInicial={equipo._id} equipos={catalogo.equipos.filter((e) => e.modelo === equipo.modelo._id)} onClose={() => setGuia(null)} onListo={(d) => { setGuia(null); setLlenando(d); }} />}
+      {informe && <VerInforme item={informe.item} equipo={nombreEquipo(informe.equipo)} onClose={() => setInforme(null)} onRepetir={acciones.onRepetir} onProponer={repite ? (item) => { setInforme(null); setProponiendo(item); } : undefined} />}
+      {proponiendo && <ModalProcedimiento origen={proponiendo} modelo={equipo.modelo} catalogo={catalogo} onClose={() => setProponiendo(null)} onGuardado={() => { setProponiendo(null); onTab("procedimientos"); recargar(); }} />}
+      {repitiendo && <ModalRepetir {...repitiendo} equipoInicial={equipo._id} equipos={catalogo.equipos.filter((e) => e.modelo === equipo.modelo._id)} onClose={() => setRepitiendo(null)} onListo={(d) => { setRepitiendo(null); setLlenando(d); }} />}
       {llenando && <PanelRepetir {...llenando} onClose={alDejar} onListo={(r) => alDejar(!!r)} />}
       {agregando && <ModalAntecedente equipoId={equipo._id} onClose={() => setAgregando(false)} onGuardado={() => { setAgregando(false); historial.reintentar(); }} />}
     </div>

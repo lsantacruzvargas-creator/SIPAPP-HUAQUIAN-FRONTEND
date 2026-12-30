@@ -8,7 +8,7 @@ import { useEscapeSuelto } from "../../utils/useEscapeSuelto";
 import ErrorCarga from "../ErrorCarga";
 
 // Otro informe del equipo o de su modelo para mirar al lado. Lo que se está llenando no cambia.
-export default function ElegirGuia({ equipo, actual, onClose, onElegir }) {
+export default function ElegirGuia({ equipo, actual, plantilla, onClose, onElegir }) {
   const { datos, error, reintentar } = useCarga(`/know-how/equipos/${equipo._id}/historial`);
   const [abriendo, setAbriendo] = useState(false);
   const [fallo, setFallo] = useState("");
@@ -34,6 +34,7 @@ export default function ElegirGuia({ equipo, actual, onClose, onElegir }) {
           {error && <ErrorCarga mensaje={error} onReintentar={reintentar} className="" />}
           {fallo && <p role="alert" className="text-sm text-red-600">{fallo}</p>}
           {!datos && !error && <p className="text-sm text-gray-500">Cargando…</p>}
+          {plantilla && <button type="button" disabled={actual === plantilla._id} onClick={() => onElegir(plantilla)} className="w-full text-left border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-blue-700 hover:bg-gray-50 disabled:opacity-60">Los pasos de {plantilla.nombre}{actual === plantilla._id && " (lo que estás viendo)"}</button>}
           {grupos?.map((g) => (
             <section key={g._id}>
               <h4 className="text-xs font-semibold text-gray-500 mb-1">{g.nombre}</h4>

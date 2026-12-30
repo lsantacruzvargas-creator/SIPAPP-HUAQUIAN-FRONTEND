@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { avisar } from "../../utils/avisar";
 import { formatearFechaHora } from "../../utils/fecha";
-import { bloquesEnBlanco } from "../../utils/informeBloques";
+import { bloquesEnBlanco, bloquesIniciales } from "../../utils/informeBloques";
 import { tipoInformePorValor } from "../../utils/informesTecnicos";
 import { nombreEquipo, ordenConEquipo } from "../../utils/knowHow";
 import { api } from "../../utils/mantenimiento";
@@ -11,20 +11,25 @@ import CamposInforme from "../CamposInforme";
 import ConfirmacionAccion from "../ConfirmacionAccion";
 import CuerpoInforme from "../CuerpoInforme";
 import ElegirGuia from "./ElegirGuia";
+import GuiaPasos from "./GuiaPasos";
+import MarcarPasos from "./MarcarPasos";
 
 const enlace = "text-sm text-blue-600 hover:underline whitespace-nowrap";
 const TABS = { guia: "Guía", trabajo: "Mi trabajo" };
 const nuevaClave = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 // Dos paneles: lo que se hizo, solo para leer, y un informe en blanco del mismo tipo.
+// Se parte de un informe (`guia`) o de un procedimiento (`plantilla`, de comoGuia), que además trae pasos para marcar.
 // `informe`: el que se dejó en curso. `onListo` se llama al terminar o cancelar; `onClose`, al salir.
-export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe, onClose, onListo }) {
-  const tipo = informe?.tipo || guiaInicial.tipo;
+export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantilla, informe, onClose, onListo }) {
+  const guiaInicial = plantilla || informeGuia;
+  const tipo = informe?.tipo || plantilla?.tipoInforme || informeGuia.tipo;
   const [ot] = useState(() => ordenConEquipo(orden, equipo));
-  const [partida] = useState(() => (!informe && guiaInicial.bloques?.length ? bloquesEnBlanco(guiaInicial.bloques, tipo, ot) : undefined));
+  const [partida] = useState(() => (informe ? undefined : bloquesEnBlanco(guiaInicial.bloques?.length ? guiaInicial.bloques : bloquesIniciales(tipo, ot), tipo, ot)));
   const form = useInforme({ ordenTrabajo: ot, tipo, informe, bloquesDePartida: partida });
+  const [pasos, setPasos] = useState(plantilla?.pasos || []);
   const [clave] = useState(nuevaClave);
-  const [origen] = useState(guiaInicial?._id); // cambiar de guía no cambia de dónde salió la plantilla
+  const [intentado, setIntentado] = useState(false); // si falló el primer guardado, el informe pudo quedar creado
   const [guia, setGuia] = useState(guiaInicial);
   const [viendoGuia, setViendoGuia] = useState(!!guiaInicial);
   const [tab, setTab] = useState(guiaInicial ? "guia" : "trabajo");
@@ -35,7 +40,7 @@ export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe
   const [eligiendo, setEligiendo] = useState(false);
 
   // Lo último guardado, o cómo se abrió: los recuadros de fotos se agregan solos al mostrarse.
-  const actual = JSON.stringify(form.contenido);
+  const actual = JSON.stringify([form.contenido, pasos]);
   const [base, setBase] = useState(null);
   const ultimo = useRef(actual);
   useEffect(() => { ultimo.current = actual; }, [actual]);
@@ -56,25 +61,31 @@ export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe
     setOcupado(terminar ? "terminar" : "guardar");
     setError("");
     try {
-      const cuerpo = { ...form.contenido, terminar };
+      const cuerpo = { ...form.contenido, pasos: pasos.map(({ clave: c, estado, motivo }) => ({ clave: c, estado, motivo })), terminar };
+      setIntentado(true);
       const r = guardado ? await api(`/know-how/repeticiones/${guardado._id}`, "PUT", cuerpo)
-        : await api("/know-how/repeticiones", "POST", { ...cuerpo, clave, equipo: equipo._id, orden: orden._id, guia: origen });
+        : await api("/know-how/repeticiones", "POST", { ...cuerpo, clave, equipo: equipo._id, orden: orden._id, ...(plantilla ? { procedimiento: plantilla._id } : { guia: informeGuia._id }) });
       if (terminar) {
         avisar(`Se terminó el informe ${r.codigo}. Queda por aprobar.`);
         onListo(r);
         return;
       }
       setGuardado({ _id: r._id, codigo: r.codigo, cuando: r.fechaHoraGuardado });
-      setBase(actual);
-    } catch (e) { setError(`${e.message} Lo que escribiste sigue en pantalla.`); }
+      setPasos(r.pasos);
+      setBase(JSON.stringify([form.contenido, r.pasos]));
+    } catch (e) {
+      if (e.datos?.pasos) { setPasos(e.datos.pasos); setTab("trabajo"); }
+      setError(e.datos?.pasos ? e.message : `${e.message} Lo que escribiste sigue en pantalla.`);
+    }
     setOcupado("");
   };
   const cancelar = async () => {
     setOcupado("cancelar");
     setError("");
     try {
-      if (guardado) await api(`/know-how/repeticiones/${guardado._id}/cancelar`, "POST");
-      avisar(guardado ? `Se canceló. El informe ${guardado.codigo} quedó anulado.` : "Se canceló. No se guardó nada.");
+      const r = guardado ? await api(`/know-how/repeticiones/${guardado._id}/cancelar`, "POST")
+        : intentado ? await api("/know-how/repeticiones/cancelar", "POST", { clave }) : {};
+      avisar(r.codigo ? `Se canceló. El informe ${r.codigo} quedó anulado.` : "Se canceló. No se guardó nada.");
       onListo(null);
     } catch (e) { setError(e.message); setOcupado(""); }
   };
@@ -106,11 +117,11 @@ export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe
         {conGuia && (
           <section key={guia._id} aria-label="Guía" className={`${panel("guia")} bg-gray-100 lg:border-r-2 border-gray-300`}>
             <div className="sticky top-0 z-10 bg-gray-100 border-b border-gray-200 px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <p className="text-sm text-gray-700 mr-auto"><b className="font-semibold">Guía: {guia.codigo}</b><span className="hidden sm:inline">, solo para leer</span></p>
+              <p className="text-sm text-gray-700 mr-auto"><b className="font-semibold">Guía: {guia.codigo || guia.nombre}</b><span className="hidden sm:inline">, solo para leer</span></p>
               <button type="button" onClick={() => setEligiendo(true)} className={enlace}>Cambiar guía</button>
               <button type="button" onClick={() => { setViendoGuia(false); setTab("trabajo"); }} className={enlace}>Quitar guía</button>
             </div>
-            <div className="p-4"><CuerpoInforme informe={guia} /></div>
+            <div className="p-4">{guia.codigo ? <CuerpoInforme informe={guia} /> : <GuiaPasos recursos={guia.recursos} pasos={guia.pasos} />}</div>
           </section>
         )}
         <section aria-label="Mi trabajo" className={panel("trabajo")}>
@@ -118,7 +129,7 @@ export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe
             <p className="text-sm text-gray-700 mr-auto"><b className="font-semibold">Mi trabajo</b></p>
             {!viendoGuia && <button type="button" className={enlace} onClick={() => { if (guia) { setViendoGuia(true); setTab("guia"); } else setEligiendo(true); }}>Ver guía</button>}
           </div>
-          <div className={`p-4 mx-auto ${form.porBloques ? "max-w-6xl" : "max-w-4xl"}`}><CamposInforme form={form} soloLectura={!!ocupado} /></div>
+          <div className={`p-4 mx-auto ${form.porBloques ? "max-w-6xl" : "max-w-4xl"}`}>{pasos.length > 0 && <MarcarPasos pasos={pasos} onChange={setPasos} bloqueado={!!ocupado} />}<CamposInforme form={form} soloLectura={!!ocupado} /></div>
         </section>
       </div>
 
@@ -130,7 +141,7 @@ export default function PanelRepetir({ orden, equipo, guia: guiaInicial, informe
         <button type="button" onClick={() => guardar(true)} disabled={!!ocupado} className="btn-primary">{ocupado === "terminar" ? "Terminando…" : "Terminar"}</button>
       </footer>
 
-      {eligiendo && <ElegirGuia equipo={equipo} actual={viendoGuia ? guia?._id : undefined} onClose={() => setEligiendo(false)} onElegir={(otra) => { setGuia(otra); setViendoGuia(true); setTab("guia"); setEligiendo(false); }} />}
+      {eligiendo && <ElegirGuia equipo={equipo} plantilla={plantilla} actual={viendoGuia ? guia?._id : undefined} onClose={() => setEligiendo(false)} onElegir={(otra) => { setGuia(otra); setViendoGuia(true); setTab("guia"); setEligiendo(false); }} />}
       {cancelando && (
         <ConfirmacionAccion textoConfirmar="Cancelar todo" textoCancelar="Seguir trabajando" procesando={ocupado === "cancelar"} error={error} onCancelar={() => { setCancelando(false); setError(""); }} onConfirmar={cancelar}
           mensaje={guardado ? `¿Cancelar todo? El informe ${guardado.codigo} quedará anulado y se perderá lo que llenaste. El informe de guía no cambia.` : "¿Cancelar todo? Se perderá lo que llenaste. El informe de guía no cambia."} />

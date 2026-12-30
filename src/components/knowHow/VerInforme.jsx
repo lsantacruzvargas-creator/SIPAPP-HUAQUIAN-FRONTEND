@@ -9,7 +9,7 @@ import CuerpoInforme from "../CuerpoInforme";
 import ErrorCarga from "../ErrorCarga";
 
 // Un informe anterior, en solo lectura. `item`: su resumen en el historial.
-export default function VerInforme({ item, equipo, onClose, onRepetir }) {
+export default function VerInforme({ item, equipo, onClose, onRepetir, onProponer }) {
   const { datos: informe, error, reintentar } = useCarga(`/know-how/informes/${item._id}`);
   const volver = useRef(null);
   const ventana = useEscapeSuelto(onClose);
@@ -26,6 +26,7 @@ export default function VerInforme({ item, equipo, onClose, onRepetir }) {
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2 shrink-0">
+          {onProponer && item.aprobado && <button type="button" onClick={() => onProponer(item)} className="btn-secondary">Proponer como procedimiento</button>}
           {onRepetir && !item.enCurso && <button type="button" onClick={() => onRepetir(item)} className="btn-primary">Repetir procedimiento</button>}
           <button type="button" ref={volver} onClick={onClose} className="btn-secondary">Cerrar</button>
         </div>

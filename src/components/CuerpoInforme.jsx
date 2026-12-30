@@ -4,6 +4,7 @@ import { tipoInformePorValor, claveChecklist } from "../utils/informesTecnicos";
 import ImagenProtegida from "./ImagenProtegida";
 import TablaScroll from "./TablaScroll";
 import BloquesInforme from "./BloquesInforme";
+import PasosHechos from "./PasosHechos";
 
 function Campo({ label, valor }) {
   return (
@@ -144,6 +145,7 @@ export default function CuerpoInforme({ informe }) {
   const porBloques = def?.formato === "bloques";
   return (
     <div className={`${porBloques ? "max-w-6xl" : "max-w-4xl"} mx-auto space-y-5 @container`}>
+      {informe.pasos?.length > 0 && <PasosHechos procedimiento={informe.procedimiento} pasos={informe.pasos} />}
       {porBloques && (
         <fieldset disabled className="min-w-0">
           <BloquesInforme bloques={informe.bloques || []} soloLectura />

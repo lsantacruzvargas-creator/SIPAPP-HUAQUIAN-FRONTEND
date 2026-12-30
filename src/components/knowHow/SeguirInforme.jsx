@@ -5,7 +5,8 @@ import PanelRepetir from "./PanelRepetir";
 
 const abrir = async (id) => {
   const { guia, ...datos } = await api(`/know-how/repeticiones/${id}`);
-  return { ...datos, guia: guia && (await api(`/know-how/informes/${guia._id}`)) };
+  const { procedimiento, pasos } = datos.informe;
+  return { ...datos, plantilla: procedimiento && { ...procedimiento, pasos }, guia: guia && (await api(`/know-how/informes/${guia._id}`)) };
 };
 
 // Abre un informe que se dejó en curso, con su guía si todavía está.
