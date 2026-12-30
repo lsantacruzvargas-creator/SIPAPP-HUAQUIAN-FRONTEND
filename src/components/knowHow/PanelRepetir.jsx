@@ -5,12 +5,14 @@ import { bloquesEnBlanco, bloquesIniciales } from "../../utils/informeBloques";
 import { tipoInformePorValor } from "../../utils/informesTecnicos";
 import { nombreEquipo, ordenConEquipo } from "../../utils/knowHow";
 import { api } from "../../utils/mantenimiento";
+import { useAtras } from "../../utils/useAtras";
 import { useDescartar } from "../../utils/useDescartar";
 import { useInforme } from "../../utils/useInforme";
 import CamposInforme from "../CamposInforme";
 import ConfirmacionAccion from "../ConfirmacionAccion";
 import CuerpoInforme from "../CuerpoInforme";
 import ElegirGuia from "./ElegirGuia";
+import { CambiarOT } from "./ElegirOT";
 import GuiaPasos from "./GuiaPasos";
 import MarcarPasos from "./MarcarPasos";
 
@@ -38,6 +40,10 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
   const [error, setError] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [eligiendo, setEligiendo] = useState(false);
+  const [destino, setDestino] = useState({ _id: orden._id, numero: orden.numeroOT || orden.codigo });
+  const [cambiandoOT, setCambiandoOT] = useState(false);
+  const [remedio, setRemedio] = useState(null); // qué se puede hacer con el último error, sin perder lo escrito
+  const [sinPasos, setSinPasos] = useState(false); // el procedimiento se retiró: se guarda solo el informe
 
   // Lo último guardado, o cómo se abrió: los recuadros de fotos se agregan solos al mostrarse.
   const actual = JSON.stringify([form.contenido, pasos]);
@@ -48,6 +54,11 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
   const sucio = base !== null && actual !== base;
   const salir = () => { if (!ocupado) onClose(!!guardado); };
   const { cerrar, dialogo, ventana } = useDescartar(sucio, salir);
+  useAtras(() => {
+    if (cambiandoOT) setCambiandoOT(false);
+    else if (eligiendo) setEligiendo(false);
+    else if (!ocupado) { setCancelando(false); cerrar(); }
+  });
   useEffect(() => {
     if (!sucio) return undefined;
     const avisarAlSalir = (e) => e.preventDefault();
@@ -57,14 +68,16 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
   const botonSalir = useRef(null);
   useEffect(() => { botonSalir.current.focus(); }, []);
 
-  const guardar = async (terminar) => {
+  const guardar = async (terminar, { quitarPasos = sinPasos, reemplazar } = {}) => {
     setOcupado(terminar ? "terminar" : "guardar");
     setError("");
+    setRemedio(null);
+    setSinPasos(quitarPasos);
     try {
-      const cuerpo = { ...form.contenido, pasos: pasos.map(({ clave: c, estado, motivo }) => ({ clave: c, estado, motivo })), terminar };
+      const cuerpo = { ...form.contenido, pasos: pasos.map(({ clave: c, estado, motivo }) => ({ clave: c, estado, motivo })), terminar, clave };
       setIntentado(true);
-      const r = guardado ? await api(`/know-how/repeticiones/${guardado._id}`, "PUT", cuerpo)
-        : await api("/know-how/repeticiones", "POST", { ...cuerpo, clave, equipo: equipo._id, orden: orden._id, ...(plantilla ? { procedimiento: plantilla._id } : { guia: informeGuia._id }) });
+      const r = guardado ? await api(`/know-how/repeticiones/${guardado._id}`, "PUT", { ...cuerpo, visto: guardado.cuando, reemplazar })
+        : await api("/know-how/repeticiones", "POST", { ...cuerpo, equipo: equipo._id, orden: destino._id, ...(quitarPasos ? { tipo } : plantilla ? { procedimiento: plantilla._id } : { guia: informeGuia._id }) });
       if (terminar) {
         avisar(`Se terminó el informe ${r.codigo}. Queda por aprobar.`);
         onListo(r);
@@ -75,6 +88,9 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
       setBase(JSON.stringify([form.contenido, r.pasos]));
     } catch (e) {
       if (e.datos?.pasos) { setPasos(e.datos.pasos); setTab("trabajo"); }
+      if (e.datos?.conflicto) setRemedio({ texto: "Guardar lo mío", ayuda: "Reemplaza lo que guardó la otra persona. Para ver lo suyo, sal y vuelve a abrir el informe.", con: { reemplazar: true }, terminar });
+      if (e.datos?.sinProcedimiento) setRemedio({ texto: "Seguir sin los pasos", ayuda: "Se guarda el informe, pero no lo que marcaste en los pasos.", con: { quitarPasos: true }, terminar });
+      if (e.datos?.otraOrden) setRemedio({ texto: "Elegir otra OT" });
       setError(e.datos?.pasos ? e.message : `${e.message} Lo que escribiste sigue en pantalla.`);
     }
     setOcupado("");
@@ -99,7 +115,7 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
       <header className="shrink-0 bg-white border-b border-gray-200 px-4 lg:px-6 py-3 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="font-semibold text-gray-800">{tipoInformePorValor(tipo)?.label || "Informe técnico"}{guardado && `, ${guardado.codigo}`}</h2>
-          <p className="text-sm text-gray-600 break-words">{equipo.marca} {equipo.modelo} · {nombreEquipo(equipo)} · OT {orden.numeroOT || orden.codigo}</p>
+          <p className="text-sm text-gray-600 break-words">{equipo.marca} {equipo.modelo} · {nombreEquipo(equipo)} · OT {destino.numero}</p>
         </div>
         <button type="button" ref={botonSalir} onClick={cerrar} className="btn-secondary shrink-0">Salir</button>
       </header>
@@ -134,14 +150,21 @@ export default function PanelRepetir({ orden, equipo, guia: informeGuia, plantil
       </div>
 
       <footer className="shrink-0 bg-white border-t border-gray-200 px-4 lg:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" onClick={() => { setError(""); setCancelando(true); }} disabled={!!ocupado} className="text-sm text-red-600 hover:underline py-2 mr-auto disabled:opacity-50">Cancelar todo</button>
-        {error && !cancelando && <p role="alert" className="text-sm text-red-600 basis-full order-first">{error}</p>}
+        <button type="button" onClick={() => { setError(""); setRemedio(null); setCancelando(true); }} disabled={!!ocupado} className="text-sm text-red-600 hover:underline py-2 mr-auto disabled:opacity-50">Cancelar todo</button>
+        {error && !cancelando && (
+          <div role="alert" className="basis-full order-first flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="text-sm text-red-600">{error}{remedio?.ayuda && <span className="block text-gray-700">{remedio.ayuda}</span>}</p>
+            {remedio && <button type="button" onClick={() => (remedio.con ? guardar(remedio.terminar, remedio.con) : setCambiandoOT(true))} disabled={!!ocupado} className="btn-secondary">{remedio.texto}</button>}
+          </div>
+        )}
+        {!error && !guardado && destino._id !== orden._id && <p role="status" className="text-sm text-amber-700 basis-full order-first">Se guardará en la OT {destino.numero}. Revisa el cliente, el contacto y la descripción: vienen de la OT anterior.</p>}
         {!error && guardado && <p role="status" className="text-xs text-gray-500 basis-full order-first sm:basis-auto sm:order-none">{sucio ? "Hay cambios sin guardar" : `Avance guardado: ${formatearFechaHora(guardado.cuando)}`}</p>}
         <button type="button" onClick={() => guardar(false)} disabled={!!ocupado} className="btn-secondary disabled:opacity-50">{ocupado === "guardar" ? "Guardando…" : "Guardar avance"}</button>
         <button type="button" onClick={() => guardar(true)} disabled={!!ocupado} className="btn-primary">{ocupado === "terminar" ? "Terminando…" : "Terminar"}</button>
       </footer>
 
       {eligiendo && <ElegirGuia equipo={equipo} plantilla={plantilla} actual={viendoGuia ? guia?._id : undefined} onClose={() => setEligiendo(false)} onElegir={(otra) => { setGuia(otra); setViendoGuia(true); setTab("guia"); setEligiendo(false); }} />}
+      {cambiandoOT && <CambiarOT equipo={equipo} onClose={() => setCambiandoOT(false)} onListo={(o) => { setDestino(o); setCambiandoOT(false); setError(""); setRemedio(null); }} />}
       {cancelando && (
         <ConfirmacionAccion textoConfirmar="Cancelar todo" textoCancelar="Seguir trabajando" procesando={ocupado === "cancelar"} error={error} onCancelar={() => { setCancelando(false); setError(""); }} onConfirmar={cancelar}
           mensaje={guardado ? `¿Cancelar todo? El informe ${guardado.codigo} quedará anulado y se perderá lo que llenaste. El informe de guía no cambia.` : "¿Cancelar todo? Se perderá lo que llenaste. El informe de guía no cambia."} />

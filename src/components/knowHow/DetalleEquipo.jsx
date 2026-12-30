@@ -189,7 +189,7 @@ export default function DetalleEquipo({ id, tab: pedida, onTab, onVer, catalogo,
       {conHistorial && !h && !historial.error && <p className="text-sm text-gray-500">Cargando…</p>}
       {tab === "equipo" && h && (
         <div className="space-y-4">
-          {numeros.equipo > 0 && <Historial informes={h.informes} antecedentes={h.antecedentes} ordena={ordena} onCambio={historial.reintentar} {...acciones} onVer={(item) => setInforme({ item, equipo })} />}
+          {numeros.equipo > 0 && <Historial informes={h.informes} antecedentes={h.antecedentes} ordena={ordena} onCambio={historial.refrescar} {...acciones} onVer={(item) => setInforme({ item, equipo })} />}
           {numeros.equipo === 0 && (
             <p className="text-sm text-gray-600">Todavía no hay trabajos de este equipo.{numeros.mismo > 0 && <> Hay {numeros.mismo} en otros del mismo modelo: <button type="button" onClick={() => onTab("mismo")} className="text-blue-600 hover:underline">verlos</button>.</>}</p>
           )}

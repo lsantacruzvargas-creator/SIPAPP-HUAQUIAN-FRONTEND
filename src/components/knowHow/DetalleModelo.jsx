@@ -6,7 +6,7 @@ import ArchivosKnowHow from "./ArchivosKnowHow";
 import Procedimientos from "./Procedimientos";
 
 export default function DetalleModelo({ modelo, catalogo, ordena, onVer, onRegistrar, alCambiar }) {
-  const { datos, error, reintentar } = useCarga(`/know-how/modelos/${modelo._id}`);
+  const { datos, error, reintentar, refrescar } = useCarga(`/know-how/modelos/${modelo._id}`);
   const equipos = catalogo.equipos.filter((e) => e.modelo === modelo._id);
   const ruta = [catalogo.marcas.find((m) => m._id === modelo.marca)?.nombre, familiasEnOrden(catalogo.familias).find((f) => f._id === modelo.familia)?.ruta];
   return (
@@ -40,7 +40,7 @@ export default function DetalleModelo({ modelo, catalogo, ordena, onVer, onRegis
         <h3 className="text-sm font-semibold text-gray-800">Manuales del modelo</h3>
         {error && <ErrorCarga mensaje={error} onReintentar={reintentar} className="" />}
         {datos && !datos.archivos.length && <p className="text-sm text-gray-500">No hay manuales cargados.</p>}
-        {datos && <ArchivosKnowHow archivos={datos.archivos} ruta={`/know-how/modelos/${modelo._id}`} editar={ordena} onCambio={reintentar} textoAgregar="Agregar manual" />}
+        {datos && <ArchivosKnowHow archivos={datos.archivos} ruta={`/know-how/modelos/${modelo._id}`} editar={ordena} onCambio={refrescar} textoAgregar="Agregar manual" />}
       </section>
     </div>
   );
